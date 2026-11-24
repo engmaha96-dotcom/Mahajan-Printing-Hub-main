@@ -275,19 +275,36 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const escapeReceiptHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[character]));
+  // স্পিল বিলিং রুলস: প্রিন্টিং কস্ট QR-তে অগ্রিম পেমেন্ট, ডেলিভারি ফি COD-তে পেমেন্ট
   function populatePrintableReceipt(orderId, data, customer) {
     const files = data.files || uploadedFiles.map((file) => ({ file_name: file.name, page_count: file.page_count || 0 }));
+    const isCod = selectedValue('payment_method') === 'cod';
+    const paymentMethod = isCod ? 'Cash on delivery (COD)' : 'QR Advance Payment via MFS/Bank App';
+    const printCost = Number(data.print_cost).toFixed(2);
+    const bindingCost = Number(data.binding_cost).toFixed(2);
+    const deliveryCost = Number(data.delivery_cost).toFixed(2);
+
     document.getElementById('printReceiptOrderId').innerText = orderId;
     document.getElementById('printReceiptDate').innerText = new Date().toLocaleString();
     document.getElementById('printReceiptCustomer').innerText = customer;
     document.getElementById('printReceiptFiles').innerHTML = files.map((file) => `<span>${escapeReceiptHtml(file.file_name)} · ${file.page_count} pages</span>`).join('');
     document.getElementById('printReceiptBinding').innerText = document.getElementById('binding').selectedOptions[0].textContent;
-    document.getElementById('printReceiptTrxId').innerText = document.getElementById('trxId').value || 'Cash on delivery';
+    document.getElementById('printReceiptTrxId').innerText = isCod ? 'Cash on delivery' : (document.getElementById('trxId').value || 'Not required');
+
+    // স্পিল বিলিং রেন্ডারিং
     document.getElementById('printReceiptCosts').innerHTML = `
-      <div class="flex justify-between gap-4"><span>Printing</span><strong>৳ ${Number(data.print_cost).toFixed(2)}</strong></div>
-      <div class="flex justify-between gap-4"><span>Binding</span><strong>৳ ${Number(data.binding_cost).toFixed(2)}</strong></div>
-      <div class="flex justify-between gap-4"><span>Delivery</span><strong>৳ ${Number(data.delivery_cost).toFixed(2)}</strong></div>`;
+      <div class="flex justify-between gap-4"><span>Printing (QR Advance)</span><strong>৳ ${printCost}</strong></div>
+      <div class="flex justify-between gap-4"><span>Binding</span><strong>৳ ${bindingCost}</strong></div>
+      <div class="flex justify-between gap-4"><span>Delivery Fee (${isCod ? 'COD' : 'Advance'})</span><strong>৳ ${deliveryCost}</strong></div>
+      ${isCod ? '<div class="text-xs text-slate-500 mt-1">ডেলিভারি ফি মূক পেমেন্টের জন্য COD-তে পেমেন্ট করুন</div>' : '<div class="text-xs text-slate-500 mt-1">প্রিন্টিং কস্ট QR-তে অগ্রিম পেমেন্ট করা হয়েছে</div>'}
+      <div class="text-xs text-royalBlue font-bold mt-1">পেমেন্ট পদ্ধতি: ${paymentMethod}</div>`;
     document.getElementById('printReceiptTotal').innerText = `৳ ${Number(data.grand_total).toFixed(2)}`;
+
+    // মার্চেন্ট ভেরিফিকেশন ওয়ার্নিং
+    const merchantWarning = document.getElementById('merchantWarning');
+    if (merchantWarning) {
+      merchantWarning.classList.remove('hidden');
+    }
   }
 
   document.getElementById('printReceiptBtn')?.addEventListener('click', () => {
@@ -417,6 +434,12 @@ document.addEventListener('DOMContentLoaded', () => {
             calculatedOrder.order_id = data.order_id;
             populatePrintableReceipt(data.order_id, calculatedOrder, document.getElementById('customerName').value);
             receipt.classList.remove('hidden');
+
+            // মার্চেন্ট ভেরিফিকেশন অ্যালার্ম দেখান
+            const merchantWarning = document.getElementById('merchantWarning');
+            if (merchantWarning) {
+              merchantWarning.classList.remove('hidden');
+            }
           }
         } else {
           throw new Error(data.detail || 'Failed to submit order');
@@ -433,10 +456,52 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const trackForm = document.getElementById('trackForm');
+  // অর্ডার স্ট্যাটাস টাইমলাইন কনস্ট্যান্স
+  const ORDER_STATUSES = [
+    { code: "PENDING/VERIFICATION", label: "পেন্ডিং ভেরিফিকেশন", icon: "hourglass" },
+    { code: "SUCCESS", label: "অর্ডার সাকসেস", icon: "check-circle" },
+    { code: "REJECTED", label: "অর্ডার রিজেক্টেড", icon: "x-circle" },
+    { code: "Printing in Progress", label: "প্রিন্টিং চালু", icon: "printer" },
+    { code: "Binding & Finishing", label: "বাইন্ডিং ও ফিনিশিং", icon: "scissors" },
+    { code: "Ready for Pickup", label: "পিকআপে প্রস্তুত", icon: "package-check" },
+    { code: "Delivered", label: "ডেলিভার করা হয়েছে", icon: "truck" }
+  ];
+
+  function renderTrackProgress(status) {
+    const progressEl = document.getElementById('trackProgress');
+    if (!progressEl) return '';
+    const currentIdx = ORDER_STATUSES.findIndex(s => s.code === status);
+    if (currentIdx === -1) return '';
+
+    let html = `
+      <div class="relative flex justify-between text-xs mb-4">
+        ${ORDER_STATUSES.map((item, idx) => {
+          const isCompleted = idx <= currentIdx;
+          const icon = item.code === status ? `<i data-lucide="${item.icon}" class="h-5 w-5"></i>` : item.icon;
+          return `
+            <div class="flex-1 text-center ${isCompleted ? 'text-navy font-bold' : 'text-slate-300'}">
+              <div class="mb-1">${isCompleted ? `<div class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-gold text-white">${idx < currentIdx ? `<i data-lucide="check" class="h-4 w-4"></i>` : `<i data-lucide="${item.icon}" class="h-4 w-4"></i>`}</div>` : `<div class="inline-flex items-center justify-center w-10 h-10 rounded-full border-2 border-slate-200">${icon}</div>`}</div>
+              <div>${item.label}</div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+    progressEl.innerHTML = html;
+    if (window.lucide) lucide.createIcons();
+  }
+
   if (trackForm) {
     trackForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const result = document.getElementById('trackResult');
+      const trackOrderId = document.getElementById('trackOrderId');
+      const trackStatus = document.getElementById('trackStatus');
+      const trackBadge = document.getElementById('trackBadge');
+      const trackOrderNum = document.getElementById('trackOrderNum');
+      const trackPages = document.getElementById('trackPages');
+      const trackAmount = document.getElementById('trackAmount');
+
       try {
         const response = await fetch(`/api/orders/track/${encodeURIComponent(document.getElementById('trackId').value)}`);
         if (!response.ok) {
@@ -444,8 +509,30 @@ document.addEventListener('DOMContentLoaded', () => {
           throw new Error(`Server error: ${response.status} ${response.statusText} - ${errorText}`);
         }
         const data = await response.json();
-        result.innerHTML = `<strong>${data.order_id}</strong><span class="ml-3">${data.status_label}</span><p class="mt-2 text-sm text-slate-500">${data.page_count} pages · ৳ ${Number(data.amount).toFixed(2)}</p>`;
+
         result.classList.remove('hidden');
+        trackOrderId.innerText = data.order_id;
+        trackStatus.innerText = data.status_label || data.status_code;
+        trackOrderNum.innerText = data.order_id;
+        trackPages.innerText = `${data.page_count} পৃষ্ঠা`;
+        trackAmount.innerText = `৳ ${Number(data.amount).toFixed(2)}`;
+
+        // স্ট্যাটাস বেজ রঙ
+        const statusColors = {
+          "PENDING/VERIFICATION": "bg-yellow-100 text-yellow-800",
+          "SUCCESS": "bg-green-100 text-green-800",
+          "REJECTED": "bg-red-100 text-red-800",
+          "Printing in Progress": "bg-blue-100 text-blue-800",
+          "Binding & Finishing": "bg-purple-100 text-purple-800",
+          "Ready for Pickup": "bg-emerald-100 text-emerald-800",
+          "Delivered": "bg-emerald-100 text-emerald-800"
+        };
+        const statusClass = statusColors[data.status_label || data.status_code] || "bg-slate-100 text-slate-800";
+        trackBadge.className = `inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${statusClass}`;
+        trackBadge.innerText = data.status_label || data.status_code;
+
+        renderTrackProgress(data.status_label || data.status_code);
+
       } catch (err) {
         result.innerText = err.message;
         result.classList.remove('hidden');

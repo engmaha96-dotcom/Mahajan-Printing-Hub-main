@@ -73,11 +73,12 @@ if not os.path.exists(ORDERS_FILE):
     with open(ORDERS_FILE, "w", encoding="utf-8") as orders_file:
         json.dump([], orders_file)
 
+# A4 80 GSM রেটস: B&W Single = ৳1.40, Both = ৳1.60, Color Single = ৳1.80, Both = ৳2.00
 PRINT_RATES = {
     "A4": {
         65: {"bw_single": 1.20, "bw_double": 1.40, "color_single": 1.50, "color_double": 1.70},
         70: {"bw_single": 1.30, "bw_double": 1.50, "color_single": 1.60, "color_double": 1.80},
-        80: {"bw_single": 1.50, "bw_double": 1.70, "color_single": 1.80, "color_double": 2.00},
+        80: {"bw_single": 1.40, "bw_double": 1.60, "color_single": 1.80, "color_double": 2.00},
         100: {"bw_single": 1.50, "bw_double": 1.80, "color_single": 2.00, "color_double": 2.20},
     },
     "Legal": {

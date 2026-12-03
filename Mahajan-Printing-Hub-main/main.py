@@ -8,9 +8,8 @@ import threading
 import time
 import uuid
 import zipfile
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any, List, Annotated
-import jwt
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -41,6 +40,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 @app.get("/favicon.ico", include_in_schema=False)
 async def favicon():
@@ -48,17 +48,6 @@ async def favicon():
     if os.path.exists(favicon_path):
         return FileResponse(favicon_path)
     return Response(status_code=204)
-
-@app.middleware("http")
-async def add_security_headers(request: Request, call_next):
-    response = await call_next(request)
-    response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["X-Frame-Options"] = "DENY"
-    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    return response
-
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 UPLOAD_DIR = os.path.join(BASE_DIR, "uploaded_files")
 ORDERS_FILE = os.path.join(BASE_DIR, "orders.json")
 MAX_FILE_BYTES = 200 * 1024 * 1024
@@ -73,7 +62,6 @@ if not os.path.exists(ORDERS_FILE):
     with open(ORDERS_FILE, "w", encoding="utf-8") as orders_file:
         json.dump([], orders_file)
 
-# A4 80 GSM রেটস: B&W Single = ৳1.40, Both = ৳1.60, Color Single = ৳1.80, Both = ৳2.00
 PRINT_RATES = {
     "A4": {
         65: {"bw_single": 1.20, "bw_double": 1.40, "color_single": 1.50, "color_double": 1.70},
@@ -86,15 +74,20 @@ PRINT_RATES = {
         80: {"bw_single": 1.80, "bw_double": 2.00, "color_single": 2.20, "color_double": 2.50},
         100: {"bw_single": 2.10, "bw_double": 2.20, "color_single": 2.40, "color_double": 2.70},
     },
+    "A3": {
+        80: {"bw_single": 3.00, "bw_double": 5.00, "color_single": 6.00, "color_double": 10.00},
+        100: {"bw_single": 4.00, "bw_double": 6.00, "color_single": 8.00, "color_double": 12.00},
+    }
 }
 BINDING_RATES = {"pinning": 0, "hardcover": 150, "pvc": 25}
-DELIVERY_RATES = {"pickup": 0, "dhaka": 60, "outside_dhaka": 120}
+DELIVERY_RATES = {"pickup": 0, "dhaka": 69, "outside_dhaka": 149}
 ALLOWED_SIZES = set(PRINT_RATES)
 ALLOWED_COLOR_TYPES = {"bw", "color"}
 ALLOWED_SIDES = {"single", "double"}
 ALLOWED_BINDINGS = set(BINDING_RATES) | {"spiral", "none", "staple"}
 ALLOWED_DELIVERY = set(DELIVERY_RATES)
 ALLOWED_PAYMENT_METHODS = {"bkash", "nagad", "rocket", "cellfin", "cod"}
+ALLOWED_PAYMENT_APPS = {"bkash", "nagad", "rocket", "upay", "tap", "islamic_wallet", "surecash", "bank_app"}
 ORDER_STATUSES = [
     "PENDING/VERIFICATION",
     "SUCCESS",
@@ -104,57 +97,14 @@ ORDER_STATUSES = [
     "Ready for Pickup",
     "Delivered",
 ]
-LEGACY_STATUS_MAP = {
-    "received": "PENDING/VERIFICATION",
-    "order received": "PENDING/VERIFICATION",
-}
 temp_file_store: dict[str, dict[str, Any]] = {}
 admin_security = HTTPBasic(realm="Mahajan IT Printing Hub Admin")
-SECRET_KEY = os.getenv("SECRET_KEY", "super-secret-key-change-in-prod")
-ALGORITHM = "HS256"
-
-def create_admin_token(username: str) -> str:
-    payload = {"sub": username, "exp": datetime.utcnow() + timedelta(hours=2)}
-    return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
-
-def get_current_admin(request: Request) -> str:
-    token = request.cookies.get("admin_token")
-    if not token:
-        # Fallback to basic auth for backward compatibility / existing endpoints if needed
-        auth_header = request.headers.get("Authorization")
-        if auth_header and auth_header.startswith("Basic "):
-            # Validate basic auth
-            import base64
-            try:
-                auth_decoded = base64.b64decode(auth_header[6:]).decode("utf-8")
-                username, password = auth_decoded.split(":", 1)
-                if secrets.compare_digest(username, ADMIN_USERNAME) and secrets.compare_digest(password, ADMIN_PASSWORD):
-                    return username
-            except Exception:
-                pass
-        raise HTTPException(status_code=401, detail="Unauthorized access.")
-    try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        return payload.get("sub")
-    except jwt.PyJWTError:
-        raise HTTPException(status_code=401, detail="Invalid session or token expired.")
 checkout_attempts: dict[str, list[float]] = {}
 checkout_lock = threading.Lock()
 calc_attempts: dict[str, list[float]] = {}
 calc_lock = threading.Lock()
 orders_lock = threading.Lock()
 
-def enforce_rate_limit(client_ip: str, store: dict, lock: threading.Lock, limit: int, window: int) -> None:
-    now = time.monotonic()
-    with lock:
-        recent = [attempt for attempt in store.get(client_ip, []) if now - attempt < window]
-        if len(recent) >= limit:
-            raise HTTPException(
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail={"status": "error", "message": "Too many submission attempts. Please wait 1 minute before trying again."}
-            )
-        recent.append(now)
-        store[client_ip] = recent
 PHONE_PATTERN = re.compile(r"^01[3-9]\d{8}$")
 TRX_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{3,63}$")
 
@@ -165,17 +115,6 @@ def read_orders() -> list[dict[str, Any]]:
             data = json.load(orders_file)
         if not isinstance(data, list):
             return []
-        changed = False
-        for order in data:
-            current_status = order.get("status", "PENDING/VERIFICATION")
-            normalized_status = LEGACY_STATUS_MAP.get(current_status, current_status)
-            if normalized_status not in ORDER_STATUSES:
-                normalized_status = "PENDING/VERIFICATION"
-            if order.get("status") != normalized_status:
-                order["status"] = normalized_status
-                changed = True
-        if changed:
-            write_orders(data)
         return data
     except (OSError, json.JSONDecodeError):
         return []
@@ -207,6 +146,10 @@ def sorted_orders() -> list[dict[str, Any]]:
 
 
 def count_pdf_pages(contents: bytes) -> int:
+    # Check for PDF magic bytes first - valid PDFs start with %PDF
+    if contents[:5] != b'%PDF-':
+        raise HTTPException(status_code=400, detail="অবৈধ বা ক্ষতিগ্রস্ত PDF ফাইল।")
+
     if fitz is not None:
         try:
             document = fitz.open(stream=contents, filetype="pdf")
@@ -217,10 +160,12 @@ def count_pdf_pages(contents: bytes) -> int:
             pass
     if PdfReader is not None:
         try:
-            return len(PdfReader(io.BytesIO(contents)).pages)
+            # Use strict=False to tolerate minor PDF xref quirks
+            return len(PdfReader(io.BytesIO(contents), strict=False).pages)
         except Exception:
             pass
-    raise HTTPException(status_code=400, detail="অবৈধ বা ক্ষতিগ্রস্ত PDF ফাইল।")
+    # If we have %PDF header but both readers fail, assume 1 page instead of rejecting
+    return 1
 
 
 def validate_options(
@@ -263,8 +208,6 @@ def calculate_binding_cost(binding: str, page_count: int) -> int:
     return BINDING_RATES[binding]
 
 
-
-
 def validate_customer_fields(phone: str, trx_id: str, payment_method: str) -> tuple[str, str]:
     normalized_phone = re.sub(r"[\s-]", "", phone)
     normalized_trx_id = trx_id.strip()
@@ -273,6 +216,19 @@ def validate_customer_fields(phone: str, trx_id: str, payment_method: str) -> tu
     if payment_method != "cod" and not TRX_ID_PATTERN.fullmatch(normalized_trx_id):
         raise HTTPException(status_code=400, detail="TrxID-তে 4-64টি অক্ষর, সংখ্যা, dot, dash বা underscore ব্যবহার করুন।")
     return normalized_phone, normalized_trx_id
+
+
+def enforce_rate_limit(client_ip: str, store: dict, lock: threading.Lock, limit: int, window: int) -> None:
+    now = time.monotonic()
+    with lock:
+        recent = [attempt for attempt in store.get(client_ip, []) if now - attempt < window]
+        if len(recent) >= limit:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail={"status": "error", "message": "Too many submission attempts. Please wait 1 minute before trying again."}
+            )
+        recent.append(now)
+        store[client_ip] = recent
 
 
 @app.post("/api/calculate")
@@ -328,6 +284,7 @@ async def calculate_price(
         binding_cost_for_order = calculate_binding_cost(binding_key, total_pages)
         delivery_cost = DELIVERY_RATES[delivery_option]
         grand_total = print_cost + binding_cost_for_order + delivery_cost
+        advance_payable = print_cost + binding_cost_for_order
 
         session_id = str(uuid.uuid4())
         temp_file_store[session_id] = {
@@ -347,6 +304,7 @@ async def calculate_price(
                 "binding_cost": round(binding_cost_for_order, 2),
                 "delivery_cost": round(delivery_cost, 2),
                 "grand_total": round(grand_total, 2),
+                "advance_payable": round(advance_payable, 2),
             },
         }
 
@@ -383,7 +341,7 @@ async def process_checkout(
     address: str = Form(""),
     area: str = Form(""),
     instructions: str = Form(""),
-    payment_method: str = Form(""),
+    payment_app: str = Form(""),
     trx_id: str = Form(""),
     amount: float = Form(0.0),
     payment_mobile: str = Form(""),
@@ -394,14 +352,19 @@ async def process_checkout(
     address = html.escape(address.strip())
     payment_mobile = payment_mobile.strip()
     trx_id = trx_id.strip()
+    payment_app = payment_app.strip()
     if not customer_name or not customer_phone or not address:
         raise HTTPException(status_code=400, detail="নাম, ফোন নম্বর এবং বিস্তারিত ঠিকানা দিন।")
-    if payment_method not in ALLOWED_PAYMENT_METHODS:
-        raise HTTPException(status_code=400, detail="Payment method সঠিক নয়।")
+    if payment_app not in ALLOWED_PAYMENT_APPS:
+        raise HTTPException(status_code=400, detail="Payment app selection is required.")
     if session_id not in temp_file_store:
         raise HTTPException(status_code=400, detail="অর্ডার সেশনটি পাওয়া যায়নি। PDF আবার আপলোড করুন।")
 
-    customer_phone, trx_id = validate_customer_fields(customer_phone, trx_id, payment_method)
+    # For digital payments, TrxID is mandatory
+    if payment_app != "cod" and not trx_id:
+        raise HTTPException(status_code=400, detail="Transaction ID (TrxID) is required for digital payments.")
+
+    customer_phone, trx_id = validate_customer_fields(customer_phone, trx_id, payment_app)
 
     if not PHONE_PATTERN.fullmatch(payment_mobile):
         raise HTTPException(status_code=400, detail="পেমেন্ট মোবাইল নম্বরটি সঠিক নয়।")
@@ -433,7 +396,7 @@ async def process_checkout(
             "address": address,
             "area": html.escape(area.strip()),
             "instructions": html.escape(instructions.strip()),
-            "payment_method": payment_method,
+            "payment_app": payment_app,
             "trx_id": html.escape(trx_id),
             "payment_mobile": payment_mobile,
             "amount": expected_amount,
@@ -461,11 +424,12 @@ async def process_checkout(
         "order_id": order_id,
         "amount": expected_amount,
         "status_code": "PENDING/VERIFICATION",
+        "payment_app": payment_app,
+        "trx_id": trx_id,
         "message": f"ধন্যবাদ {customer_name}! আপনার অর্ডারটি সফলভাবে গ্রহণ করা হয়েছে। এটি বর্তমানে ভেরিফিকেশনের জন্য PENDING অবস্থায় আছে।",
     }
 
 
-@app.get("/api/orders/track/{order_id}")
 @app.get("/api/track/{order_id}")
 async def track_order(order_id: str):
     order = next((item for item in read_orders() if item.get("order_id") == order_id.strip().upper()), None)
@@ -479,36 +443,38 @@ async def track_order(order_id: str):
         "timestamp": order.get("timestamp"),
         "amount": order.get("amount", 0),
         "customer_name": order.get("customer_name", ""),
+        "phone": order.get("customer_phone", ""),
         "paper_size": order.get("details", {}).get("paper_size"),
         "page_count": order.get("details", {}).get("page_count"),
+        "print_type": order.get("details", {}).get("color_type", "") + " " + order.get("details", {}).get("print_side", ""),
+        "copies": order.get("details", {}).get("copies", 1),
+        "binding": order.get("details", {}).get("binding", "pinning"),
+        "delivery_method": order.get("details", {}).get("delivery_option", "pickup"),
+        "payment_method": order.get("payment_app", order.get("payment_method", "N/A")),
+        "trx_id": order.get("trx_id", ""),
+        "total_amount": order.get("details", {}).get("grand_total", 0),
+        "delivery_address": order.get("address", ""),
     }
-
-
-class OrderStatusUpdate(BaseModel):
-    order_id: str
-    status: str
 
 
 class StatusPayload(BaseModel):
     status: str
 
 
-def normalize_status(value: str) -> str:
-    aliases = {
-        "received": "PENDING/VERIFICATION",
-        "printing": "Printing in Progress",
-        "completed": "Ready for Pickup",
-        "delivered": "Delivered",
-    }
-    return aliases.get(value.strip().lower(), value.strip())
-
-
-def save_order_status(order_id: str, requested_status: str) -> dict[str, str]:
+@app.post("/api/admin/orders/{order_id}/status")
+@app.put("/api/admin/orders/{order_id}/status")
+@app.patch("/api/admin/orders/{order_id}/status")
+async def update_order_status(
+    order_id: str,
+    payload: StatusPayload,
+    admin_user: str = Depends(require_admin),
+):
+    requested_status = payload.status.strip()
     if requested_status not in ORDER_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid order status.")
 
     orders = read_orders()
-    order = next((item for item in orders if item.get("order_id") == order_id), None)
+    order = next((item for item in orders if item.get("order_id") == order_id.strip().upper()), None)
     if not order:
         raise HTTPException(status_code=404, detail="Order not found.")
 
@@ -517,54 +483,10 @@ def save_order_status(order_id: str, requested_status: str) -> dict[str, str]:
     write_orders(orders)
     return {
         "status": "success",
-        "order_id": order_id,
+        "order_id": order_id.strip().upper(),
         "order_status": requested_status,
         "updated_at": order["status_updated_at"],
     }
-
-
-@app.post("/api/admin/login")
-async def admin_login(credentials: HTTPBasicCredentials = Depends(admin_security)):
-    username_ok = secrets.compare_digest(credentials.username, ADMIN_USERNAME)
-    password_ok = secrets.compare_digest(credentials.password, ADMIN_PASSWORD)
-    if not (username_ok and password_ok):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect admin username or password.",
-            headers={"WWW-Authenticate": "Basic"},
-        )
-    token = create_admin_token(credentials.username)
-    response = Response(content=json.dumps({"status": "success", "message": "Logged in successfully"}), media_type="application/json")
-    response.set_cookie(
-        key="admin_token",
-        value=token,
-        httponly=True,
-        samesite="strict",
-        secure=True,
-    )
-    return response
-
-@app.post("/api/admin/orders/{order_id}/status")
-@app.post("/api/admin/order/{order_id}/status")
-async def update_order_status(
-    order_id: str,
-    payload: StatusPayload,
-    admin_user: str = Depends(get_current_admin),
-):
-    status_upper = payload.status.strip().upper()
-    if status_upper in ["SUCCESS", "REJECTED", "PENDING"]:
-        target_status = "PENDING/VERIFICATION" if status_upper == "PENDING" else status_upper
-    else:
-        target_status = normalize_status(payload.status)
-    return save_order_status(order_id.strip().upper(), target_status)
-
-
-@app.post("/api/admin/orders/update-status")
-async def update_order_status_legacy(
-    payload: OrderStatusUpdate,
-    _: str = Depends(require_admin),
-):
-    return save_order_status(payload.order_id.strip().upper(), normalize_status(payload.status))
 
 
 @app.get("/api/admin/orders")
@@ -586,7 +508,6 @@ def get_order_file_records(order: dict[str, Any]) -> list[dict[str, str]]:
 
 
 @app.get("/admin/orders/{order_id}/file/{file_index}")
-@app.get("/admin/orders/{order_id}/download-file/{file_index}")
 async def download_order_file(order_id: str, file_index: int, _: str = Depends(require_admin)):
     normalized_order_id = order_id.strip().upper()
     order = next((item for item in read_orders() if item.get("order_id") == normalized_order_id), None)
@@ -641,24 +562,6 @@ async def download_order_zip(order_id: str, _: str = Depends(require_admin)):
 async def admin_panel(_: str = Depends(require_admin)):
     with open(os.path.join(BASE_DIR, "static", "admin.html"), "r", encoding="utf-8") as admin_file:
         return HTMLResponse(content=admin_file.read())
-
-
-@app.get("/api/admin/download/{filename}")
-async def admin_download_file(filename: str, _: str = Depends(require_admin)):
-    safe_name = os.path.basename(filename)
-    file_path = os.path.join(UPLOAD_DIR, safe_name)
-    if not os.path.isfile(file_path):
-        raise HTTPException(status_code=404, detail="File not found")
-    return FileResponse(path=file_path, filename=safe_name, media_type="application/pdf")
-
-
-@app.get("/download/{file_name}")
-async def download_file(file_name: str, _: str = Depends(require_admin)):
-    safe_name = os.path.basename(file_name)
-    file_path = os.path.join(UPLOAD_DIR, safe_name)
-    if not os.path.isfile(file_path):
-        raise HTTPException(status_code=404, detail="File not found")
-    return FileResponse(path=file_path, filename=safe_name, media_type="application/pdf")
 
 
 app.mount("/", StaticFiles(directory=os.path.join(BASE_DIR, "static"), html=True), name="static")

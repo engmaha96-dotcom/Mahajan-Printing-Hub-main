@@ -1,330 +1,126 @@
 [
   {
-    "order_id": "MJ-A55A77",
-    "timestamp": "2026-11-09 16:19:37",
-    "customer_name": "dfgjh",
+    "order_id": "MJ-BA128F",
+    "timestamp": "2026-12-03 20:21:17",
+    "customer_name": "MOHAMMAD MAHA ALAM",
     "customer_phone": "01571775105",
-    "address": "fhdafh",
-    "area": "stgd",
+    "address": "232/1 FREE SCHOOL STREET, KATHAL BAGAN",
+    "area": "ধানমন্ডি",
     "instructions": "",
-    "payment_method": "bkash",
-    "trx_id": "sfghas",
-    "payment_mobile": "01571775105",
-    "amount": 150.0,
-    "status": "Printing in Progress",
-    "file_name": "MJ-A55A77_1_6514767.pdf",
+    "payment_app": "upay",
+    "trx_id": "Test",
+    "payment_mobile": "01839802001",
+    "amount": 150.4,
+    "status": "PENDING/VERIFICATION",
+    "file_name": "MJ-BA128F_1_construction_agreement_bangla.PDF",
     "file_names": [
-      "MJ-A55A77_1_6514767.pdf",
-      "MJ-A55A77_2_6514821.pdf",
-      "MJ-A55A77_3_6514838.pdf",
-      "MJ-A55A77_4_6514855.pdf",
-      "MJ-A55A77_5_6514868.pdf",
-      "MJ-A55A77_6_6514877.pdf"
+      "MJ-BA128F_1_construction_agreement_bangla.PDF"
     ],
     "details": {
       "paper_size": "A4",
-      "color_type": "color",
-      "print_side": "double",
+      "color_type": "bw",
+      "print_side": "single",
       "gsm": 80,
-      "binding": "spiral",
-      "delivery_option": "dhaka",
-      "page_count": 10,
-      "total_sheets": 5,
+      "binding": "pinning",
+      "delivery_option": "outside_dhaka",
+      "page_count": 1,
+      "total_sheets": 1,
       "copies": 1,
-      "file_count": 6,
-      "print_cost": 20.0,
-      "binding_cost": 70,
-      "delivery_cost": 60,
-      "grand_total": 150.0,
+      "file_count": 1,
+      "print_cost": 1.4,
+      "binding_cost": 0,
+      "delivery_cost": 149,
+      "grand_total": 150.4,
+      "advance_payable": 1.4,
       "files": [
         {
-          "file_name": "6514767.pdf",
-          "page_count": 2
-        },
-        {
-          "file_name": "6514821.pdf",
-          "page_count": 2
-        },
-        {
-          "file_name": "6514838.pdf",
-          "page_count": 2
-        },
-        {
-          "file_name": "6514855.pdf",
-          "page_count": 2
-        },
-        {
-          "file_name": "6514868.pdf",
+          "file_name": "construction_agreement_bangla.PDF",
           "page_count": 1
-        },
+        }
+      ]
+    }
+  },
+  {
+    "order_id": "MJ-A778FD",
+    "timestamp": "2026-12-03 19:59:07",
+    "customer_name": "MOHAMMAD MAHA ALAM",
+    "customer_phone": "01571775105",
+    "address": "232/1 FREE SCHOOL STREET, KATHAL BAGAN",
+    "area": "ধানমন্ডি",
+    "instructions": "",
+    "payment_app": "nagad",
+    "trx_id": "Test10",
+    "payment_mobile": "01571775105",
+    "amount": 1.4,
+    "status": "Binding & Finishing",
+    "file_name": "MJ-A778FD_1_RWL 4 Flat.pdf",
+    "file_names": [
+      "MJ-A778FD_1_RWL 4 Flat.pdf"
+    ],
+    "details": {
+      "paper_size": "A4",
+      "color_type": "bw",
+      "print_side": "single",
+      "gsm": 80,
+      "binding": "pinning",
+      "delivery_option": "pickup",
+      "page_count": 1,
+      "total_sheets": 1,
+      "copies": 1,
+      "file_count": 1,
+      "print_cost": 1.4,
+      "binding_cost": 0,
+      "delivery_cost": 0,
+      "grand_total": 1.4,
+      "advance_payable": 1.4,
+      "files": [
         {
-          "file_name": "6514877.pdf",
+          "file_name": "RWL 4 Flat.pdf",
           "page_count": 1
         }
       ]
     },
-    "status_updated_at": "2026-11-09 21:11:48"
+    "status_updated_at": "2026-12-03 20:12:36"
   },
   {
-    "order_id": "MJ-8A594A",
-    "timestamp": "2026-11-02 07:32:05",
-    "customer_name": "Md Maha Alam",
-    "customer_phone": "01571775105",
-    "address": "232/1 FREE SCHOOL STREET, KATHAL BAGAN",
-    "area": "ধানমন্ডি",
-    "instructions": "",
+    "order_id": "MJ-2140EA",
+    "timestamp": "2026-11-27 18:15:45",
+    "customer_name": "Test User",
+    "customer_phone": "01712345678",
+    "address": "Test Address",
+    "area": "Dhanmondi",
+    "instructions": "Test",
     "payment_method": "bkash",
-    "trx_id": "FHJJDTFJER",
-    "amount": 272.0,
+    "trx_id": "TEST123456",
+    "payment_mobile": "01712345678",
+    "amount": 209.0,
     "status": "PENDING/VERIFICATION",
-    "file_name": "MJ-8A594A_1_RWL 3D-Model 4Unit.pdf",
+    "file_name": "MJ-2140EA_1_test_50_pages.pdf",
     "file_names": [
-      "MJ-8A594A_1_RWL 3D-Model 4Unit.pdf"
-    ],
-    "details": {
-      "paper_size": "A4",
-      "color_type": "color",
-      "print_side": "double",
-      "gsm": 80,
-      "binding": "hardcover",
-      "delivery_option": "outside_dhaka",
-      "page_count": 1,
-      "total_sheets": 1,
-      "copies": 1,
-      "file_count": 1,
-      "print_cost": 2.0,
-      "binding_cost": 150,
-      "delivery_cost": 120,
-      "grand_total": 272.0
-    }
-  },
-  {
-    "order_id": "MJ-49531A",
-    "timestamp": "2026-11-02 07:26:20",
-    "customer_name": "Md Maha Alam",
-    "customer_phone": "01571775105",
-    "address": "232/1 FREE SCHOOL STREET, KATHAL BAGAN",
-    "area": "ধানমন্ডি",
-    "instructions": "",
-    "payment_method": "bkash",
-    "trx_id": "RHGAJG",
-    "amount": 71.5,
-    "status": "PENDING/VERIFICATION",
-    "file_name": "MJ-49531A_1_RWL 3D-Model 4Unit.pdf",
-    "file_names": [
-      "MJ-49531A_1_RWL 3D-Model 4Unit.pdf"
+      "MJ-2140EA_1_test_50_pages.pdf"
     ],
     "details": {
       "paper_size": "A4",
       "color_type": "bw",
       "print_side": "single",
       "gsm": 80,
-      "binding": "spiral",
-      "delivery_option": "pickup",
-      "page_count": 1,
-      "total_sheets": 1,
-      "copies": 1,
-      "file_count": 1,
-      "print_cost": 1.5,
-      "binding_cost": 70,
-      "delivery_cost": 0,
-      "grand_total": 71.5
-    }
-  },
-  {
-    "order_id": "MJ-7C9FD2",
-    "timestamp": "2026-11-02 07:25:10",
-    "customer_name": "Md Maha Alam",
-    "customer_phone": "01571775105",
-    "address": "232/1 FREE SCHOOL STREET, KATHAL BAGAN",
-    "area": "ধানমন্ডি",
-    "instructions": "",
-    "payment_method": "bkash",
-    "trx_id": "test",
-    "amount": 4.5,
-    "status": "PENDING/VERIFICATION",
-    "file_name": "MJ-7C9FD2_1_RWL 3D 4 Unit A3P.pdf",
-    "file_names": [
-      "MJ-7C9FD2_1_RWL 3D 4 Unit A3P.pdf",
-      "MJ-7C9FD2_2_RWL 3D-Model 4Unit.pdf",
-      "MJ-7C9FD2_3_RWL 3D-Model.pdf"
-    ],
-    "details": {
-      "paper_size": "A4",
-      "color_type": "bw",
-      "print_side": "single",
-      "gsm": 80,
-      "binding": "pinning",
-      "delivery_option": "pickup",
-      "page_count": 3,
-      "total_sheets": 3,
-      "copies": 1,
-      "file_count": 3,
-      "print_cost": 4.5,
-      "binding_cost": 0,
-      "delivery_cost": 0,
-      "grand_total": 4.5
-    }
-  },
-  {
-    "order_id": "MJ-4BFBCA",
-    "timestamp": "2026-11-02 07:15:38",
-    "customer_name": "Md Maha Alam",
-    "customer_phone": "01571775105",
-    "address": "232/1 FREE SCHOOL STREET, KATHAL BAGAN",
-    "area": "ধানমন্ডি",
-    "instructions": "",
-    "payment_method": "nagad",
-    "trx_id": "Bfkfklf",
-    "amount": 141.0,
-    "status": "PENDING/VERIFICATION",
-    "file_name": "MJ-4BFBCA_1_3 UNITS.pdf",
-    "file_names": [
-      "MJ-4BFBCA_1_3 UNITS.pdf",
-      "MJ-4BFBCA_2_RWL 3D 3Unit A3P.pdf",
-      "MJ-4BFBCA_3_RWL 3D 4 Unit A3P.pdf",
-      "MJ-4BFBCA_4_RWL 3D-Model 4Unit.pdf",
-      "MJ-4BFBCA_5_RWL 3D-Model.pdf"
-    ],
-    "details": {
-      "paper_size": "A4",
-      "color_type": "color",
-      "print_side": "double",
-      "gsm": 100,
       "binding": "spiral",
       "delivery_option": "dhaka",
-      "page_count": 5,
-      "total_sheets": 3,
+      "page_count": 50,
+      "total_sheets": 50,
       "copies": 1,
-      "file_count": 5,
-      "print_cost": 11.0,
+      "file_count": 1,
+      "print_cost": 70.0,
       "binding_cost": 70,
-      "delivery_cost": 60,
-      "grand_total": 141.0
+      "delivery_cost": 69,
+      "grand_total": 209.0,
+      "advance_payable": 140.0,
+      "files": [
+        {
+          "file_name": "test_50_pages.pdf",
+          "page_count": 50
+        }
+      ]
     }
-  },
-  {
-    "order_id": "MJ-EEA9C5",
-    "timestamp": "2026-11-02 07:02:00",
-    "customer_name": "MOHAMMAD MAHA ALAM",
-    "customer_phone": "01571775105",
-    "address": "232/1 FREE SCHOOL STREET, KATHAL BAGAN",
-    "area": "ধানমন্ডি",
-    "instructions": "",
-    "payment_method": "bkash",
-    "trx_id": "Test1",
-    "amount": 330.0,
-    "status": "Printing in Progress",
-    "file_name": "MJ-EEA9C5_1_3 UNITS.pdf",
-    "file_names": [
-      "MJ-EEA9C5_1_3 UNITS.pdf",
-      "MJ-EEA9C5_2_RWL 3D 3Unit A3P.pdf",
-      "MJ-EEA9C5_3_RWL 3D 4 Unit A3P.pdf",
-      "MJ-EEA9C5_4_RWL 3D-Model 4Unit.pdf",
-      "MJ-EEA9C5_5_RWL 3D-Model.pdf"
-    ],
-    "details": {
-      "paper_size": "A4",
-      "color_type": "bw",
-      "print_side": "single",
-      "gsm": 80,
-      "binding": "hardcover",
-      "delivery_option": "outside_dhaka",
-      "page_count": 5,
-      "total_sheets": 5,
-      "copies": 8,
-      "file_count": 5,
-      "print_cost": 60.0,
-      "binding_cost": 150,
-      "delivery_cost": 120,
-      "grand_total": 330.0
-    },
-    "status_updated_at": "2026-11-02 07:02:33"
-  },
-  {
-    "order_id": "MJ-25DEB5",
-    "timestamp": "2026-11-02 06:26:43",
-    "customer_name": "Multi PDF Test",
-    "customer_phone": "01700000000",
-    "address": "Test address, Dhaka",
-    "area": "",
-    "instructions": "",
-    "payment_method": "cod",
-    "trx_id": "",
-    "amount": 18.0,
-    "status": "PENDING/VERIFICATION",
-    "file_name": "MJ-25DEB5_1_MICL-C8BA40DE_Maha_Alam_CV.pdf",
-    "file_names": [
-      "MJ-25DEB5_1_MICL-C8BA40DE_Maha_Alam_CV.pdf",
-      "MJ-25DEB5_2_MICL-C8BA40DE_Maha_Alam_CV.pdf"
-    ],
-    "details": {
-      "paper_size": "A4",
-      "color_type": "bw",
-      "print_side": "single",
-      "gsm": 80,
-      "binding": "pinning",
-      "delivery_option": "pickup",
-      "page_count": 6,
-      "total_sheets": 6,
-      "copies": 2,
-      "file_count": 2,
-      "print_cost": 18.0,
-      "binding_cost": 0,
-      "delivery_cost": 0,
-      "grand_total": 18.0
-    }
-  },
-  {
-    "order_id": "MJ-ABB233",
-    "timestamp": "2026-11-02 06:05:25",
-    "customer_name": "MOHAMMAD MAHA ALAM",
-    "customer_phone": "01571775105",
-    "address": "232/1 FREE SCHOOL STREET, KATHAL BAGAN",
-    "area": "ধানমন্ডি",
-    "instructions": "",
-    "payment_method": "bkash",
-    "trx_id": "testNov26",
-    "amount": 271.7,
-    "status": "PENDING/VERIFICATION",
-    "file_name": "MJ-ABB233_6514821.pdf",
-    "details": {
-      "paper_size": "A4",
-      "color_type": "color",
-      "print_side": "double",
-      "gsm": 65,
-      "binding": "hardcover",
-      "delivery_option": "outside_dhaka",
-      "page_count": 2,
-      "total_sheets": 1,
-      "print_cost": 1.7,
-      "binding_cost": 150,
-      "delivery_cost": 120,
-      "grand_total": 271.7
-    }
-  },
-  {
-    "order_id": "MICL-C8BA40DE",
-    "timestamp": "2026-10-16 20:03:16",
-    "customer_name": "maha",
-    "customer_phone": "01571775105",
-    "address": "sdfhgbqaerhg",
-    "payment_method": "bkash",
-    "trx_id": "",
-    "amount": 269.4,
-    "file_name": "MICL-C8BA40DE_Maha_Alam_CV.pdf",
-    "status": "PENDING/VERIFICATION"
-  },
-  {
-    "order_id": "MICL-CCAA7B38",
-    "timestamp": "2026-10-16 19:25:23",
-    "customer_name": "maha",
-    "customer_phone": "01571775105",
-    "address": "sdfhgbqaerhg",
-    "payment_method": "bkash",
-    "trx_id": "",
-    "amount": 73.6,
-    "file_name": "N/A",
-    "status": "PENDING/VERIFICATION"
   }
 ]

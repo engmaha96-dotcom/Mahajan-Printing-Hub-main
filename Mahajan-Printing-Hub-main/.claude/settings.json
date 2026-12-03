@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -c \"import main; print\\('main.py OK'\\)\")",
+      "Bash(node --check app.js)"
+    ]
+  }
+}

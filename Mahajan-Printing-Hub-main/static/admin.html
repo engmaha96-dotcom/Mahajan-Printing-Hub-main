@@ -68,7 +68,7 @@
       <div id="errorBox" class="mt-5 hidden rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700"></div>
       <div class="table-wrap mt-6 overflow-x-auto rounded-2xl border border-slate-200">
         <table class="w-full min-w-[1450px] text-left text-sm">
-          <thead class="bg-slate-50 text-[11px] uppercase tracking-[.12em] text-slate-500"><tr><th class="px-4 py-4">Order</th><th class="px-4 py-4">Customer & delivery</th><th class="px-4 py-4">Print specifications</th><th class="px-4 py-4">Files</th><th class="px-4 py-4">Payment</th><th class="px-4 py-4">Status</th><th class="px-4 py-4">Total</th></tr></thead>
+          <thead class="bg-slate-50 text-[11px] uppercase tracking-[.12em] text-slate-500"><tr><th class="px-4 py-4">Order</th><th class="px-4 py-4">Customer & delivery</th><th class="px-4 py-4">Print specifications</th><th class="px-4 py-4">Files</th><th class="px-4 py-4">Payment</th><th class="px-4 py-4">TrxID</th><th class="px-4 py-4">Status</th><th class="px-4 py-4">Total</th></tr></thead>
           <tbody id="ordersBody" class="divide-y divide-slate-100"></tbody>
         </table>
       </div>
@@ -105,9 +105,9 @@
     }
     function renderFilters() {
       const statuses = [...new Set(orders.map((order) => order.status).filter(Boolean))];
-      const payments = [...new Set(orders.map((order) => order.payment_method).filter(Boolean))];
+      const payments = [...new Set(orders.map((order) => order.payment_app || order.payment_method).filter(Boolean))];
       $('#statusFilter').innerHTML = '<option value="">All statuses</option>' + statuses.map((item) => `<option>${escapeHtml(item)}</option>`).join('');
-      $('#paymentFilter').innerHTML = '<option value="">All payment methods</option>' + payments.map((item) => `<option value="${escapeHtml(item)}">${escapeHtml(item.toUpperCase())}</option>`).join('');
+      $('#paymentFilter').innerHTML = '<option value="">All payment apps</option>' + payments.map((item) => `<option value="${escapeHtml(item)}">${escapeHtml(item.toUpperCase())}</option>`).join('');
     }
     function filteredOrders() {
       const query = $('#searchOrders').value.trim().toLowerCase();
@@ -115,7 +115,8 @@
       const payment = $('#paymentFilter').value;
       return orders.filter((order) => {
         const searchable = [order.order_id, order.customer_name, order.customer_phone, order.address, order.area].join(' ').toLowerCase();
-        return (!query || searchable.includes(query)) && (!status || order.status === status) && (!payment || order.payment_method === payment);
+        const orderPaymentApp = order.payment_app || order.payment_method;
+        return (!query || searchable.includes(query)) && (!status || order.status === status) && (!payment || orderPaymentApp === payment);
       });
     }
     function renderTable() {
@@ -130,7 +131,7 @@
             ? `<span class="block text-xs font-bold text-navy">${fileCount} Files</span><button type="button" class="download-zip mt-2 inline-flex items-center gap-2 rounded-lg bg-navy px-3 py-2 text-xs font-extrabold text-white hover:bg-navy/90" data-order-id="${escapeHtml(order.order_id)}"><i data-lucide="archive" class="h-3.5 w-3.5"></i> Download All (.ZIP)</button>`
             : '<span class="text-xs text-slate-400">No files</span>';
         const options = ORDER_STATUSES.map((status) => `<option value="${escapeHtml(status)}" ${status === order.status ? 'selected' : ''}>${escapeHtml(status)}</option>`).join('');
-        return `<tr data-order-id="${escapeHtml(order.order_id)}" class="align-top hover:bg-slate-50/80"><td class="px-4 py-4"><strong class="block text-navy">${escapeHtml(order.order_id)}</strong><small class="mt-1 block text-xs text-slate-500">${escapeHtml(order.timestamp)}</small><button type="button" class="print-order mt-3 inline-flex items-center gap-1 rounded-lg bg-teal px-3 py-2 text-xs font-extrabold text-white" data-order-id="${escapeHtml(order.order_id)}"><i data-lucide="printer" class="h-3.5 w-3.5"></i> Print receipt</button></td><td class="px-4 py-4"><strong class="block text-navy">${escapeHtml(order.customer_name)}</strong><span class="mt-1 block text-xs text-slate-500">${escapeHtml(order.customer_phone)}</span><span class="mt-2 block max-w-xs text-xs leading-6 text-slate-500">${escapeHtml(order.area ? `${order.area}, ` : '')}${escapeHtml(order.address)}</span></td><td class="px-4 py-4 text-xs leading-6 text-slate-600"><span class="block"><b class="text-navy">${escapeHtml(details.paper_size || 'N/A')}</b> · ${escapeHtml(details.gsm || 'N/A')} GSM</span><span class="block">${details.color_type === 'color' ? 'Color' : 'Black &amp; White'} · ${details.print_side === 'double' ? 'Both sides' : 'Single-sided'}</span><span class="block">${escapeHtml(details.binding || 'N/A')}</span></td><td class="px-4 py-4">${filename}</td><td class="px-4 py-4 text-xs leading-6 text-slate-600"><b class="text-navy">${escapeHtml((order.payment_method || 'N/A').toUpperCase())}</b><span class="block">TrxID: ${escapeHtml(order.trx_id || 'N/A')}</span></td><td class="px-4 py-4"><select class="status-control min-h-10 max-w-[210px] rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs font-bold text-navy outline-none focus:border-teal focus:ring-4 focus:ring-teal/10" data-order-id="${escapeHtml(order.order_id)}">${options}</select></td><td class="px-4 py-4 whitespace-nowrap font-extrabold text-gold">${money(order.amount)}</td></tr>`;
+        return `<tr data-order-id="${escapeHtml(order.order_id)}" class="align-top hover:bg-slate-50/80"><td class="px-4 py-4"><strong class="block text-navy">${escapeHtml(order.order_id)}</strong><small class="mt-1 block text-xs text-slate-500">${escapeHtml(order.timestamp)}</small><button type="button" class="print-order mt-3 inline-flex items-center gap-1 rounded-lg bg-teal px-3 py-2 text-xs font-extrabold text-white" data-order-id="${escapeHtml(order.order_id)}"><i data-lucide="printer" class="h-3.5 w-3.5"></i> Print receipt</button></td><td class="px-4 py-4"><strong class="block text-navy">${escapeHtml(order.customer_name)}</strong><span class="mt-1 block text-xs text-slate-500">${escapeHtml(order.customer_phone)}</span><span class="mt-2 block max-w-xs text-xs leading-6 text-slate-500">${escapeHtml(order.area ? `${order.area}, ` : '')}${escapeHtml(order.address)}</span></td><td class="px-4 py-4 text-xs leading-6 text-slate-600"><span class="block"><b class="text-navy">${escapeHtml(details.paper_size || 'N/A')}</b> · ${escapeHtml(details.gsm || 'N/A')} GSM</span><span class="block">${details.color_type === 'color' ? 'Color' : 'Black &amp; White'} · ${details.print_side === 'double' ? 'Both sides' : 'Single-sided'}</span><span class="block">${escapeHtml(details.binding || 'N/A')}</span></td><td class="px-4 py-4">${filename}</td><td class="px-4 py-4 text-xs leading-6 text-slate-600"><b class="text-navy">${escapeHtml(((order.payment_app || order.payment_method) || 'N/A').toUpperCase())}</b><span class="block">TrxID: ${escapeHtml(order.trx_id || 'N/A')}</span></td><td class="px-4 py-4"><select class="status-control min-h-10 max-w-[210px] rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs font-bold text-navy outline-none focus:border-teal focus:ring-4 focus:ring-teal/10" data-order-id="${escapeHtml(order.order_id)}">${options}</select></td><td class="px-4 py-4 whitespace-nowrap font-extrabold text-gold">${money(order.amount)}</td></tr>`;
       }).join('');
       $('#emptyState').classList.toggle('hidden', visible.length > 0);
       lucide.createIcons();
@@ -211,7 +212,7 @@
       const previous = orders.find((order) => order.order_id === control.dataset.orderId)?.status;
       control.disabled = true;
       try {
-        const data = await api(`/api/admin/order/${encodeURIComponent(control.dataset.orderId)}/status`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: control.value }) });
+        const data = await api(`/api/admin/orders/${encodeURIComponent(control.dataset.orderId)}/status`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: control.value }) });
         const order = orders.find((item) => item.order_id === data.order_id);
         if (order) order.status = data.order_status;
         renderMetrics(); renderFilters(); renderTable(); notify('Order status saved.');

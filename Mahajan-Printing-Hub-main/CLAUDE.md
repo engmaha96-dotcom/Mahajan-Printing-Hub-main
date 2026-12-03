@@ -1,0 +1,23 @@
+# Mahajan IT Printing Hub - CLAUDE.md
+
+## Permanent Rules
+
+### 1. Design & Font Lock
+Never alter, override, or break the existing visual theme, CSS color palette, typography, fonts, or layout. The design system in `DESIGN.md` and the existing colors, fonts, and layout in `static/index.html` and `static/app.js` must be preserved exactly. Do not modify CSS color values, font families, typography scales, or page structure.
+
+### 2. UTF-8 Encoding Lock
+Always read and save all files in clean UTF-8 without BOM. Preserve all Bangla text, Taka symbols (`৳`), and icons cleanly. When editing files, ensure:
+- File encoding is UTF-8 without BOM
+- All Bangla text remains intact and readable
+- Taka symbols (`৳`) are preserved exactly
+- All icon references (lucide, custom images) remain functional
+
+### 3. Surgical Edits Only
+Only modify the exact file (`static/index.html` or `static/app.js`) and specific function requested in each prompt. Never rewrite entire files, mass-refactor, or restructure code beyond the scope of a single targeted change. Each prompt addresses one specific function or fix — apply it precisely and minimally.
+
+## Design System Reference
+- **Colors** (from DESIGN.md): navy, teal, gold, ink, paper, white
+- **Typography**: Instrument Sans, Inter, system-ui, sans-serif
+- **Layout**: Mobile-first, two-column above 1024px, navy workbench with paper surfaces
+- **Elevation**: Structural depth, navy primary plane, white surfaces with soft shadows
+- **Shapes**: 12px/18px/28px corner radii, blue-gray borders, teal focus rings

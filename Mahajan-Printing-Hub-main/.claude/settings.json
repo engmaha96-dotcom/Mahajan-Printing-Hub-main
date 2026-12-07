@@ -2,7 +2,11 @@
   "permissions": {
     "allow": [
       "Bash(python -c \"import main; print\\('main.py OK'\\)\")",
-      "Bash(node --check app.js)"
+      "Bash(node --check app.js)",
+      "Bash(node --check static/app.js)",
+      "Bash(python -m py_compile main.py)",
+      "Bash(git add *)",
+      "Bash(git commit *)"
     ]
   }
 }

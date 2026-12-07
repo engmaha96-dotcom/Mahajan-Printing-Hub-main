@@ -68,8 +68,8 @@
     .field { width: 100%; min-height: 48px; border: 1px solid #c5d3e8; border-radius: 12px; background: #fff; padding: 12px 14px; color: #10233b; outline: none; transition: .2s ease; }
     .field:focus { border-color: #0954a5; box-shadow: 0 0 0 4px rgba(9, 84, 165, 0.15); }
     
-    .choice input:checked + span { border-color: #0954a5; background: #eef5ff; color: #052659; box-shadow: inset 0 0 0 2px #0954a5; }
-    .drop-zone.dragover { border-color: #0954a5; background: #eef5ff; transform: translateY(-2px); }
+    .choice input:checked + span { border-color: #84CC16; background: #f7fee7; color: #052659; box-shadow: inset 0 0 0 2px #84CC16, 0 4px 12px rgba(132, 204, 22, 0.16); }
+    .drop-zone.dragover { border-color: #84CC16; background: #f7fee7; transform: translateY(-2px); }
     
     .pulse-dot {
       display: inline-block;
@@ -92,16 +92,66 @@
 
     #printable-receipt { display: none; }
     .receipt-paper { color: #10233b; font-family: 'Instrument Sans', sans-serif; }
+
+    /* Order workspace grid — explicit responsive layout */
+    .order-workspace-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+      width: 100%;
+    }
+    @media (min-width: 1024px) {
+      .order-workspace-grid {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1fr) !important;
+        gap: 2rem !important;
+        align-items: start !important;
+      }
+      .order-sidebar-sticky {
+        position: sticky !important;
+        top: 6.5rem !important;
+      }
+    }
     .receipt-brand { color: #052659; }
     .receipt-accent { color: #0954a5; }
     .receipt-rule { border-color: #c5d3e8; }
     .receipt-qr { border: 3px solid #052659; background: repeating-linear-gradient(45deg, #052659 0 3px, #fff 3px 7px); }
     @media print {
-      body > * { visibility: hidden !important; }
-      #printable-receipt { display: block !important; }
-      #printable-receipt, #printable-receipt * { visibility: visible !important; }
-      #printable-receipt .receipt-paper { box-shadow: none; margin: 0; max-width: none; }
-      @page { margin: 14mm; size: A4; }
+      @page {
+        size: 80mm auto;
+        margin: 2mm;
+      }
+      html, body {
+        width: 80mm !important;
+        max-width: 80mm !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #fff !important;
+      }
+      body > *:not(#printable-receipt) {
+        display: none !important;
+      }
+      #printable-receipt {
+        display: block !important;
+        width: 76mm !important;
+        max-width: 76mm !important;
+        margin: 0 auto !important;
+        padding: 2mm 0 !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+      }
+      #printable-receipt .receipt-paper {
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 4px !important;
+        margin: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        font-size: 11px !important;
+        line-height: 1.35 !important;
+        color: #000 !important;
+      }
     }
   </style>
 </head>
@@ -175,7 +225,7 @@
         <a href="#track" class="py-1 text-slate-300 hover:text-white transition-colors duration-200">Track Order</a>
         <a href="#contact" class="py-1 text-slate-300 hover:text-white transition-colors duration-200">Contact</a>
       </div>
-      <div class="pt-3 border-t border-slate-300/40"></div>
+      <a href="#order" class="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#65a30d] to-[#84CC16] px-5 text-sm font-extrabold text-white shadow-[0_8px_20px_rgba(132,204,22,0.30)] hover:from-[#4d7c0f] hover:to-[#65a30d] transition-all">Order Now <i data-lucide="arrow-right" class="h-4 w-4"></i></a>
     </div>
 
     <div class="mx-auto flex max-w-5xl flex-col items-center px-5 pt-12 text-center sm:pt-16 lg:pt-20">
@@ -190,7 +240,7 @@
       </p>
       
       <div class="mt-8 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">
-        <a id="startUpload" href="#order" class="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl bg-royalBlue px-7 text-base font-extrabold text-white shadow-glow transition hover:-translate-y-0.5 hover:bg-blue-600">
+        <a id="startUpload" href="#order" class="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#65a30d] to-[#84CC16] px-7 text-base font-extrabold text-white font-bold shadow-[0_10px_28px_rgba(132,204,22,0.35)] hover:from-[#4d7c0f] hover:to-[#65a30d] hover:-translate-y-0.5 transition-all duration-200">
           <i data-lucide="upload-cloud" class="h-5 w-5"></i> Upload &amp; Print Now
         </a>
         <a href="#pricing" class="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-7 text-base font-extrabold text-white backdrop-blur-md transition hover:-translate-y-0.5 hover:bg-white/20">
@@ -208,11 +258,11 @@
 
   <!-- Main Container -->
   <main class="mx-auto max-w-7xl px-5 py-8 lg:px-8 lg:py-12">
-    
+
     <!-- 4-Step Order Wizard & Live Estimate Sidebar -->
-    <div class="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
-      
-      <!-- Wizard Steps Area -->
+    <div class="order-workspace-grid">
+
+      <!-- Wizard Steps Area (Left Column) -->
       <section id="order" class="min-w-0">
         <div class="mb-6 flex items-end justify-between gap-4">
           <div>
@@ -222,11 +272,32 @@
           <span id="stepCounter" class="rounded-full bg-white px-3.5 py-1.5 text-xs font-bold text-slate-600 shadow-sm">Step 1 of 4</span>
         </div>
 
-        <div class="mb-6 grid grid-cols-4 gap-2" aria-label="Order progress">
-          <div class="progress-step rounded-xl bg-navy p-3 text-white shadow-sm" data-step="1"><span class="block text-xs font-extrabold">01</span><span class="mt-1 hidden text-[11px] font-semibold sm:block">Upload</span></div>
-          <div class="progress-step rounded-xl bg-white p-3 text-slate-400" data-step="2"><span class="block text-xs font-extrabold">02</span><span class="mt-1 hidden text-[11px] font-semibold sm:block">Customize</span></div>
-          <div class="progress-step rounded-xl bg-white p-3 text-slate-400" data-step="3"><span class="block text-xs font-extrabold">03</span><span class="mt-1 hidden text-[11px] font-semibold sm:block">Delivery</span></div>
-          <div class="progress-step rounded-xl bg-white p-3 text-slate-400" data-step="4"><span class="block text-xs font-extrabold">04</span><span class="mt-1 hidden text-[11px] font-semibold sm:block">Payment</span></div>
+        <!-- Circular Ring Stepper -->
+        <div class="mb-6 relative grid grid-cols-4 items-start gap-2" aria-label="Order progress" role="tablist">
+          <!-- Connecting progress line -->
+          <div class="absolute top-6 left-[12.5%] right-[12.5%] h-[3px] bg-slate-200 rounded-full" aria-hidden="true">
+            <div id="wizardProgressLine" class="h-full bg-[#84CC16] rounded-full transition-all duration-300 ease-out" style="width: 0%"></div>
+          </div>
+          <!-- Step 1: Upload -->
+          <button type="button" class="progress-step relative z-10 mx-auto w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[#f0f4f8] border-[3px] border-slate-300 flex items-center justify-center font-extrabold text-sm sm:text-base transition-all duration-300" data-step="1" role="tab" aria-selected="true" aria-label="Step 1: Upload">
+            <span class="ring-text">01</span>
+            <span class="ring-label absolute -bottom-7 left-1/2 -translate-x-1/2 whitespace-nowrap text-xs sm:text-sm font-semibold text-slate-400">Upload</span>
+          </button>
+          <!-- Step 2: Page & Binding Setting -->
+          <button type="button" class="progress-step relative z-10 mx-auto w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[#f0f4f8] border-[3px] border-slate-300 flex items-center justify-center font-extrabold text-sm sm:text-base transition-all duration-300" data-step="2" role="tab" aria-selected="false" aria-label="Step 2: Page & Binding Setting">
+            <span class="ring-text">02</span>
+            <span class="ring-label absolute -bottom-7 left-1/2 -translate-x-1/2 whitespace-nowrap text-xs sm:text-sm font-semibold text-slate-400">Page & Binding Setting</span>
+          </button>
+          <!-- Step 3: Delivery -->
+          <button type="button" class="progress-step relative z-10 mx-auto w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[#f0f4f8] border-[3px] border-slate-300 flex items-center justify-center font-extrabold text-sm sm:text-base transition-all duration-300" data-step="3" role="tab" aria-selected="false" aria-label="Step 3: Delivery">
+            <span class="ring-text">03</span>
+            <span class="ring-label absolute -bottom-7 left-1/2 -translate-x-1/2 whitespace-nowrap text-xs sm:text-sm font-semibold text-slate-400">Delivery</span>
+          </button>
+          <!-- Step 4: Payment -->
+          <button type="button" class="progress-step relative z-10 mx-auto w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[#f0f4f8] border-[3px] border-slate-300 flex items-center justify-center font-extrabold text-sm sm:text-base transition-all duration-300" data-step="4" role="tab" aria-selected="false" aria-label="Step 4: Payment">
+            <span class="ring-text">04</span>
+            <span class="ring-label absolute -bottom-7 left-1/2 -translate-x-1/2 whitespace-nowrap text-xs sm:text-sm font-semibold text-slate-400">Payment</span>
+          </button>
         </div>
 
         <div id="orderError" class="mb-5 hidden rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700" role="alert"></div>
@@ -238,31 +309,31 @@
             <div class="mb-6">
               <h3 class="text-2xl font-extrabold tracking-tight text-navy">Bring your file</h3>
               <p class="mt-1 text-sm leading-6 text-slate-500">PDF only, up to 200 MB. Your files stay attached to this order for our print team.</p>
-              <p class="mt-1 text-sm font-semibold text-royalBlue">পিডিএফ ফাইলের নামটি নিশ্চিত হয়ে আপলোড করুন।</p>
+              <p class="mt-1 text-sm font-bold text-red-600">পিডিএফ ফাইলের নামটি নিশ্চিত হয়ে আপলোড করুন।</p>
             </div>
             
-            <label id="dropZone" for="pdfFile" class="drop-zone flex min-h-60 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-paper px-5 text-center transition hover:border-royalBlue hover:bg-blue-50/50">
-              <span class="grid h-16 w-16 place-items-center rounded-2xl bg-white text-royalBlue shadow-sm"><i data-lucide="cloud-upload" class="h-8 w-8"></i></span>
+            <label id="dropZone" for="pdfFile" class="drop-zone flex min-h-60 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-paper px-5 text-center transition hover:border-[#84CC16] hover:bg-[#f7fee7]/70">
+              <span class="grid h-16 w-16 place-items-center rounded-2xl bg-white text-[#65a30d] shadow-sm"><i data-lucide="cloud-upload" class="h-8 w-8"></i></span>
               <strong class="mt-4 text-base font-extrabold text-navy">Upload up to 10 PDFs (Max 200 MB total)</strong>
-              <span class="mt-1 text-sm text-slate-500">or <span class="font-bold text-royalBlue">browse your device</span></span>
+              <span class="mt-1 text-sm text-slate-500">or <span class="font-extrabold text-[#65a30d] underline decoration-[#84CC16] decoration-2 underline-offset-2">browse your device</span></span>
               <span class="mt-3 rounded-full bg-white px-3 py-1 text-xs font-bold text-slate-500 shadow-sm">Maximum 10 files · 200 MB total</span>
               <input id="pdfFile" class="sr-only" type="file" accept="application/pdf,.pdf" multiple>
             </label>
 
             <!-- Multi-file Control Buttons Bar -->
             <div id="uploadControls" class="mt-5 flex flex-wrap items-center justify-between gap-3">
-              <label for="pdfFile" class="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-royalBlue bg-blue-50 px-4 py-2 text-sm font-extrabold text-royalBlue hover:bg-blue-100">
+              <label for="pdfFile" class="inline-flex cursor-pointer items-center gap-2 rounded-xl border-2 border-[#84CC16] bg-[#f7fee7] px-4 py-2 text-sm font-extrabold text-navy hover:bg-[#ecfccb] transition">
                 <i data-lucide="plus" class="h-4 w-4"></i> Add Files
               </label>
-              <div id="totalPageBadge" class="inline-flex items-center gap-2 rounded-xl bg-navy px-4 py-2 text-sm font-extrabold text-white shadow-sm">
-                <i data-lucide="file-text" class="h-4 w-4 text-gold"></i> Total page count: <span id="totalPageNum" class="text-gold">0</span>
+              <div id="totalPageBadge" class="inline-flex items-center gap-2 rounded-xl border-2 border-[#84CC16] bg-[#f7fee7] px-4 py-2 text-sm font-extrabold text-navy shadow-sm">
+                <i data-lucide="file-text" class="h-4 w-4 text-[#65a30d]"></i> Total page count: <span id="totalPageNum" class="text-[#65a30d] font-black">0</span>
               </div>
             </div>
 
             <div id="fileMetaList" class="mt-4 space-y-3"></div>
 
             <div class="mt-8 flex justify-end">
-              <button id="toStep2" type="button" disabled class="inline-flex min-h-12 items-center gap-2 rounded-xl bg-royalBlue px-6 font-extrabold text-white shadow-md transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40">Continue to customize <i data-lucide="arrow-right" class="h-4 w-4"></i></button>
+              <button id="toStep2" type="button" disabled class="inline-flex min-h-12 items-center gap-2 rounded-xl bg-gradient-to-r from-[#65a30d] to-[#84CC16] text-white font-extrabold px-6 shadow-[0_8px_20px_rgba(101,163,13,0.28)] hover:from-[#4d7c0f] hover:to-[#65a30d] hover:-translate-y-0.5 transition-all disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0">Continue to customize <i data-lucide="arrow-right" class="h-4 w-4"></i></button>
             </div>
           </div>
 
@@ -271,7 +342,7 @@
             <div class="mb-6">
               <h3 class="text-2xl font-extrabold tracking-tight text-navy">Make it yours</h3>
               <p class="mt-1 text-sm leading-6 text-slate-500">Choose the paper and finish that fits your document.</p>
-              <p class="mt-1 text-sm font-semibold text-royalBlue">ডকুমেন্টের ধরন অনুযায়ী সঠিক কাগজ ও ফিনিশিং নির্বাচন করুন।</p>
+              <p class="mt-1 text-sm font-bold text-red-600 flex items-center gap-1.5"><i data-lucide="alert-triangle" class="h-4 w-4 shrink-0"></i> ডকুমেন্টের ধরন অনুযায়ী সঠিক কাগজ ও ফিনিশিং নির্বাচন করুন।</p>
             </div>
             
             <div class="grid gap-6 sm:grid-cols-2">
@@ -330,7 +401,7 @@
 
             <div class="mt-8 flex flex-col-reverse justify-between gap-3 sm:flex-row">
               <button type="button" class="back-btn inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 px-5 font-extrabold text-navy hover:bg-paper"><i data-lucide="arrow-left" class="h-4 w-4"></i> Back</button>
-              <button type="button" class="next-btn inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-royalBlue px-5 font-extrabold text-white shadow-md hover:-translate-y-0.5">Continue to delivery <i data-lucide="arrow-right" class="h-4 w-4"></i></button>
+              <button type="button" class="next-btn inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#65a30d] to-[#84CC16] text-white font-extrabold px-5 shadow-[0_8px_20px_rgba(101,163,13,0.28)] hover:from-[#4d7c0f] hover:to-[#65a30d] hover:-translate-y-0.5 transition-all">Continue to delivery <i data-lucide="arrow-right" class="h-4 w-4"></i></button>
             </div>
           </div>
 
@@ -348,7 +419,7 @@
             
             <div class="mt-8 flex flex-col-reverse justify-between gap-3 sm:flex-row">
               <button type="button" class="back-btn inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 px-5 font-extrabold text-navy hover:bg-paper"><i data-lucide="arrow-left" class="h-4 w-4"></i> Back</button>
-              <button type="button" class="next-btn inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-royalBlue px-5 font-extrabold text-white shadow-md hover:-translate-y-0.5">Review &amp; pay <i data-lucide="arrow-right" class="h-4 w-4"></i></button>
+              <button type="button" class="next-btn inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#65a30d] to-[#84CC16] text-white font-extrabold px-5 shadow-[0_8px_20px_rgba(101,163,13,0.28)] hover:from-[#4d7c0f] hover:to-[#65a30d] hover:-translate-y-0.5 transition-all">Review &amp; pay <i data-lucide="arrow-right" class="h-4 w-4"></i></button>
             </div>
           </div>
 
@@ -389,7 +460,7 @@
                 <div class="md:w-72 space-y-3 text-sm">
                   <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
                     <p class="font-bold text-navy">Merchant Name</p>
-                    <p class="text-royalBlue font-semibold">Mahajan IT Consultancy & Logistics</p>
+                    <p class="text-[#4d7c0f] font-extrabold text-base tracking-tight flex items-center gap-1.5">Mahajan IT Consultancy & Logistics <i data-lucide="badge-check" class="w-4 h-4 text-emerald-600 flex-shrink-0" aria-hidden="true"></i></p>
                   </div>
                   <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
                     <p class="font-bold text-navy">Advance Payable</p>
@@ -410,7 +481,7 @@
               <div class="mt-3 space-y-2 text-slate-700">
                 <p><span class="font-semibold">১.</span> Scan the Bangla QR code above using <strong>bKash, Nagad, Rocket, Upay, Tap, Islamic Wallet, SureCash</strong> or any <strong>Bank App</strong>.</p>
                 <p><span class="font-semibold">২.</span> Pay the <strong>Advance Payable</strong> amount (Print Cost + Binding Cost only). Delivery charge is <strong>Cash on Delivery (COD)</strong> — pay to the courier upon receipt.</p>
-                <p><span class="font-semibold">৩.</span> <strong>Verify Merchant Name:</strong> <span class="text-royalBlue font-semibold">Mahajan IT Consultancy & Logistics</span> — this is the verified merchant name that will appear on your payment screen.</p>
+                <p><span class="font-semibold">৩.</span> <strong>Verify Merchant Name:</strong> <span class="text-[#4d7c0f] font-bold">Mahajan IT Consultancy & Logistics</span> — this is the verified merchant name that will appear on your payment screen.</p>
                 <p><span class="font-semibold">৪.</span> After payment, select your <strong>Payment App</strong> below and enter the <strong>Transaction ID (TrxID) / Reference Number</strong>.</p>
                 <p><span class="font-semibold">৫.</span> Press <strong>"Confirm Order"</strong> to submit. Your order will be <strong>PENDING/VERIFICATION</strong> until payment is verified.</p>
               </div>
@@ -439,8 +510,14 @@
               </label>
 
               <label>
-                <span class="mb-2 block text-sm font-extrabold text-navy">Payment Mobile Number *</span>
-                <input id="paymentMobile" class="field" placeholder="Mobile number used for payment" required>
+                <span id="paymentMobileLabel" class="mb-2 block text-sm font-extrabold text-navy">Payment Mobile Number *</span>
+                <div class="flex items-center gap-2">
+                  <input id="paymentMobile" class="field flex-1" placeholder="e.g. 01XXXXXXXXX" required type="text">
+                  <label id="sameAsContactWrap" class="inline-flex items-center gap-1.5 text-xs font-semibold text-royalBlue cursor-pointer whitespace-nowrap">
+                    <input type="checkbox" id="sameAsContactPhone" class="rounded border-slate-300 text-royalBlue focus:ring-royalBlue h-4 w-4">
+                    Same as contact number
+                  </label>
+                </div>
               </label>
             </div>
 
@@ -453,32 +530,31 @@
           </div>
         </form>
 
-        <section id="receipt" class="mt-6 hidden rounded-[24px] border border-blue-200 bg-white p-6 shadow-lift sm:p-8" aria-live="polite">
-      <!-- Scan placeholder for order status removed on initial load -->
+        <section id="receipt" class="mt-6 hidden rounded-[24px] border border-[#84CC16]/40 bg-white p-6 shadow-lift sm:p-8" aria-live="polite">
           <div class="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <span class="inline-flex items-center gap-2 rounded-full bg-blue-100 px-3.5 py-1 text-xs font-extrabold uppercase tracking-[.12em] text-royalBlue"><i data-lucide="check" class="h-3.5 w-3.5"></i> Order received</span>
+              <span class="inline-flex items-center gap-2 rounded-full bg-[#f7fee7] px-3.5 py-1 text-xs font-extrabold uppercase tracking-[.12em] text-[#4d7c0f] border border-[#84CC16]/40"><i data-lucide="check" class="h-3.5 w-3.5"></i> Order received</span>
               <h2 class="mt-3 text-3xl font-extrabold tracking-tight text-navy">We’re on it.</h2>
               <p id="receiptMessage" class="mt-1 text-sm text-slate-500"></p>
             </div>
-            <button id="printReceiptBtn" type="button" class="no-print inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-extrabold text-navy hover:bg-paper"><i data-lucide="printer" class="h-4 w-4"></i> Print Receipt / মেমো ডাউনলোড করুন</button>
+            <button id="printReceiptBtn" type="button" class="no-print inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border-2 border-[#84CC16] bg-[#f7fee7]/60 px-4 text-sm font-extrabold text-navy hover:bg-[#ecfccb] transition"><i data-lucide="printer" class="h-4 w-4"></i> Print Receipt / মেমো ডাউনলোড করুন</button>
           </div>
-          <div class="mt-6 rounded-2xl bg-navy p-5 text-white shadow-card3d hidden" id="receiptSection">
+
+          <div class="mt-6 rounded-2xl bg-gradient-to-br from-[#132e16] via-[#1c4218] to-[#295c19] border border-[#84CC16]/40 p-5 text-white shadow-card3d" id="receiptSection">
             <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <span class="inline-flex items-center gap-2 rounded-full bg-blue-100 px-3.5 py-1 text-xs font-extrabold uppercase tracking-[.12em] text-royalBlue"><i data-lucide="check" class="h-3.5 w-3.5"></i> Order received</span>
-                <h2 class="mt-3 text-3xl font-extrabold tracking-tight text-navy">Order Placed Successfully</h2>
-                <p id="receiptMessage" class="mt-1 text-sm text-slate-500"></p>
+                <span class="inline-flex items-center gap-2 rounded-full bg-[#84CC16]/20 px-3.5 py-1 text-xs font-extrabold uppercase tracking-[.12em] text-[#bef264] border border-[#84CC16]/40"><i data-lucide="check" class="h-3.5 w-3.5"></i> Order Placed Successfully</span>
+                <h2 class="mt-3 text-3xl font-extrabold tracking-tight text-white">Your order has been confirmed!</h2>
               </div>
               <div class="order-summary-card sm:w-80">
-                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm mb-4">
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm mb-4 hover:border-[#84CC16] hover:bg-[#f7fee7] transition">
                   <p class="font-bold text-navy">Order ID</p>
-                  <p id="orderDisplayId" class="text-2xl font-black text-gold mt-1">—</p>
-                  <button id="copyOrderIdBtn" class="mt-2 inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-sm font-extrabold text-navy hover:bg-slate-100 transition">Copy <i data-lucide="copy" class="h-4 w-4"></i></button>
+                  <p id="orderDisplayId" class="text-2xl font-black text-[#4d7c0f] mt-1">—</p>
+                  <button id="copyOrderIdBtn" class="mt-2 inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-sm font-extrabold text-navy hover:bg-slate-100 transition hover:border-[#84CC16] hover:bg-[#f7fee7]">Copy <i data-lucide="copy" class="h-4 w-4"></i></button>
                 </div>
                 <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm mb-4">
                   <p class="font-bold text-navy">Advance Paid</p>
-                  <p id="orderAdvancePaid" class="text-2xl font-black text-gold mt-1">৳ 0.00</p>
+                  <p id="orderAdvancePaid" class="text-2xl font-black text-[#4d7c0f] mt-1">৳ 0.00</p>
                   <p class="text-xs text-slate-500 mt-1">Print Cost + Binding Cost via Bangla QR</p>
                 </div>
                 <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm mb-4">
@@ -488,77 +564,50 @@
                 </div>
               </div>
             </div>
-            <strong id="receiptOrderId" class="mt-2 block text-4xl font-extrabold tracking-tight text-gold"></strong>
-            <p class="mt-2 text-sm text-blue-100">Save this ID to track your order below.</p>
+            <strong id="receiptOrderId" class="mt-2 block text-4xl font-extrabold tracking-tight text-[#a3e635]"></strong>
+            <p class="mt-2 text-sm text-[#ecfccb]">Save this ID to track your order below.</p>
           </div>
-          <button type="button" id="trackOrderBtn" class="no-print mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-navy px-6 font-extrabold text-white shadow-md hover:bg-navy/90"><i data-lucide="truck" class="h-4 w-4"></i> 🚚 Track My Order</button>
 
-      <div class="mt-3 text-sm text-slate-700">
-        <p><span class="font-semibold">Payment App:</span> <span id="orderPaymentApp" class="font-medium text-navy"></span></p>
-        <p><span class="font-semibold">TrxID:</span> <span id="orderTrxId" class="font-medium text-navy"></span></p>
-      </div>
+          <div class="mt-6" id="receiptLiveBill"></div>
 
-        <section id="printable-receipt" aria-label="Printable order receipt" class="hidden">
-          <div class="receipt-paper mx-auto max-w-3xl rounded-2xl border border-slate-200 bg-white p-8 shadow-lift">
-            <header class="flex items-start justify-between gap-6 border-b-2 border-navy pb-6">
-              <div class="flex items-center gap-4">
-                <img src="images/bangla_qr.png" alt="MICL logo" class="h-16 w-16 object-contain" onerror="this.style.display='none'">
-                <div><h1 class="receipt-brand text-2xl font-extrabold">MICL - Mahajan IT Consultancy and Logistics</h1><p class="mt-1 text-sm text-slate-600">Operated by Mahajan IT Printing Hub, a sister concern of MICL</p></div>
-              </div>
-              <div class="text-right"><p class="receipt-accent text-xs font-extrabold uppercase tracking-[.14em]">Order Receipt</p><p id="printReceiptDate" class="mt-1 text-xs text-slate-500"></p></div>
-            </header>
-            <div class="mt-6 grid gap-4 border-b receipt-rule pb-6 text-sm sm:grid-cols-2">
-              <div><span class="text-slate-500">Order ID</span><strong id="printReceiptOrderId" class="mt-1 block text-lg receipt-brand"></strong></div>
-              <div><span class="text-slate-500">Customer</span><strong id="printReceiptCustomer" class="mt-1 block"></strong></div>
-              <div class="sm:col-span-2"><span class="text-slate-500">Files and page counts</span><div id="printReceiptFiles" class="mt-2 grid gap-1"></div></div>
-            </div>
-            <div class="mt-6 grid gap-6 sm:grid-cols-[1fr_auto]">
-              <div>
-                <div class="grid gap-3 border-b receipt-rule pb-5 text-sm sm:grid-cols-2"><div><span class="text-slate-500">Binding type</span><strong id="printReceiptBinding" class="mt-1 block"></strong></div><div><span class="text-slate-500">Payment TrxID</span><strong id="printReceiptTrxId" class="mt-1 block"></strong></div></div>
-                <div id="printReceiptCosts" class="mt-5 grid gap-2 text-sm"></div>
-                <div class="mt-5 flex justify-between border-t-2 border-navy pt-4 text-lg"><strong>Total</strong><strong id="printReceiptTotal" class="receipt-accent"></strong></div>
-              </div>
-              <div class="text-center hidden" id="orderStatusQR">
-                <div class="receipt-qr grid h-28 w-28 place-items-center p-3"><span class="bg-white px-1 text-[10px] font-extrabold text-navy">ORDER STATUS QR</span></div>
-              </div>
-            </div>
-            <footer class="mt-8 border-t receipt-rule pt-4 text-xs text-slate-500">Thank you for choosing Mahajan IT Printing Hub.</footer>
-          </div>
-        </section>
+          <button type="button" id="trackOrderBtn" class="no-print mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#65a30d] to-[#84CC16] text-white shadow-[0_8px_20px_rgba(101,163,13,0.28)] hover:from-[#4d7c0f] hover:to-[#65a30d] hover:-translate-y-0.5 transition-all"><i data-lucide="truck" class="h-4 w-4"></i> Track My Order</button>
+
       </section>
 
-      <!-- Sidebar: Live Bill Estimate -->
-      <aside class="space-y-5 lg:sticky lg:top-6 no-print">
-        <section class="rounded-[24px] bg-navy p-6 text-white shadow-card3d border border-white/10">
+    </section>
+
+      <!-- Sidebar: Live Bill Estimate (Right Column: stacks on mobile, sticky on desktop) -->
+      <aside class="space-y-5 order-sidebar-sticky no-print">
+        <section class="rounded-3xl bg-[#f7fee7]/65 backdrop-blur-md border border-[#84CC16]/35 text-navy p-6 shadow-sm">
           <div class="flex items-start justify-between">
-            <div><p class="text-base font-extrabold uppercase tracking-[.14em] text-blue-300">LIVE BILL</p><h2 class="mt-1 text-2xl font-extrabold">Your estimate</h2></div>
-            <i data-lucide="receipt" class="h-6 w-6 text-gold"></i>
+            <div><p class="text-xs font-bold tracking-widest uppercase text-[#4d7c0f]">LIVE BILL</p><h2 class="mt-1 text-2xl font-extrabold text-navy">Your estimate</h2></div>
+            <span class="icon-box bg-[#ecfccb]/80 text-[#65a30d] p-2 rounded-xl"><i data-lucide="receipt" class="h-6 w-6"></i></span>
           </div>
           <div class="mt-6 space-y-3.5 text-sm">
-            <div class="flex justify-between gap-4 text-slate-300"><span>Pages / sheets</span><strong id="billPages" class="text-white">0 pages</strong></div>
-            <div class="flex justify-between gap-4 text-slate-300"><span>Print cost</span><strong id="billPrint" class="text-white">৳ 0.00</strong></div>
-            <div class="flex justify-between gap-4 text-slate-300"><span>Binding</span><strong id="billBinding" class="text-white">৳ 0.00</strong></div>
-            <div class="flex justify-between gap-4 text-slate-300"><span>Delivery</span><strong id="billDelivery" class="text-white">৳ 0.00</strong></div>
-            <div class="flex justify-between gap-4 text-blue-200 border-t border-white/10 pt-2"><span>Advance Payable</span><strong id="billAdvance" class="text-blue-200">৳ 0.00</strong></div>
+            <div class="flex justify-between gap-4"><span class="text-slate-600 font-medium">Pages</span><strong id="billPages" class="text-navy font-bold">0 pages</strong></div>
+            <div class="flex justify-between gap-4"><span class="text-slate-600 font-medium">Print cost</span><strong id="billPrint" class="text-navy font-bold">৳ 0.00</strong></div>
+            <div class="flex justify-between gap-4"><span class="text-slate-600 font-medium">Binding</span><strong id="billBinding" class="text-navy font-bold">৳ 0.00</strong></div>
+            <div class="flex justify-between gap-4"><span class="text-slate-600 font-medium">Delivery</span><strong id="billDelivery" class="text-navy font-bold">৳ 0.00</strong></div>
+            <div class="flex justify-between gap-4 border-t border-[#84CC16]/25 pt-2"><span class="text-slate-600 font-medium">Advance Payable</span><strong id="billAdvance" class="text-navy font-bold">৳ 0.00</strong></div>
           </div>
-          <div class="mt-6 border-t border-white/15 pt-5">
-            <div class="flex items-end justify-between gap-3"><span class="font-bold text-slate-200">Total bill</span><strong id="billTotal" class="text-3xl font-extrabold text-gold">৳ 0.00</strong></div>
-            <p class="mt-2 text-xs text-blue-200">Final price updates as you upload &amp; customize.</p>
+          <div class="mt-6 border-t border-[#84CC16]/25 pt-5">
+            <div class="flex items-end justify-between gap-3"><span class="text-navy font-extrabold">Total bill</span><strong id="billTotal" class="text-3xl font-black text-[#4d7c0f]">৳ 0.00</strong></div>
+            <p class="mt-2 text-xs text-slate-500">Final price updates as you upload &amp; customize.</p>
           </div>
         </section>
 
-        <section class="rounded-[24px] bg-[#0B192C] p-6 text-white shadow-card3d border border-[#FFB800]/30 transition-all hover:border-[#FFB800]/60">
-          <div class="flex items-center gap-3 border-b border-white/10 pb-4">
-            <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#FFB800] text-[#0B192C]">
+        <section class="rounded-3xl bg-white/85 backdrop-blur-md p-6 text-navy shadow-sm border border-[#84CC16]/40">
+          <div class="flex items-center gap-3 border-b border-[#84CC16]/25 pb-4">
+            <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#65a30d] to-[#84CC16] text-white">
               <i data-lucide="headphones" class="h-5 w-5"></i>
             </span>
             <div>
-              <h3 class="text-lg font-extrabold text-white flex items-center gap-1.5">Need a Specialist Job? 📞</h3>
-              <p class="text-xs text-slate-300 mt-0.5">বিশেষায়িত ও প্রফেশনাল প্রিন্টিং সেবার জন্য আমাদের ম্যানুয়াল হেল্পলাইনে যোগাযোগ করুন:</p>
+              <h3 class="text-lg font-extrabold text-navy flex items-center gap-1.5">Need a Specialist Job? 📞</h3>
+              <p class="text-xs text-slate-600 mt-0.5">বিশেষায়িত ও প্রফেশনাল প্রিন্টিং সেবার জন্য আমাদের ম্যানুয়াল হেল্পলাইনে যোগাযোগ করুন:</p>
             </div>
           </div>
 
-          <ul class="mt-4 space-y-2.5 text-xs text-slate-200 font-medium">
+          <ul class="mt-4 space-y-2.5 text-xs text-slate-700 font-semibold">
             <li class="flex items-center gap-2"><span class="text-base">📜</span> দলিল ও চুক্তিপত্র / Deed Documents</li>
             <li class="flex items-center gap-2"><span class="text-base">🏛️</span> অফিসিয়াল স্ট্যাম্প / Official Stamps</li>
             <li class="flex items-center gap-2"><span class="text-base">📐</span> অটোক্যাড অঙ্কন / AutoCAD Drawings</li>
@@ -569,7 +618,7 @@
           </ul>
 
           <div class="mt-6 pt-2">
-            <a href="https://wa.me/8801839802001" target="_blank" rel="noreferrer" class="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#FFB800] px-4 font-extrabold text-[#0B192C] shadow-md transition-all hover:bg-[#e0a200] hover:scale-[1.02]">
+            <a href="https://wa.me/8801839802001" target="_blank" rel="noreferrer" class="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#65a30d] to-[#84CC16] text-white font-extrabold shadow-[0_8px_20px_rgba(101,163,13,0.25)] transition-all hover:from-[#4d7c0f] hover:to-[#65a30d] hover:-translate-y-0.5">
               <span>WhatsApp: 01839802001</span>
               <i data-lucide="arrow-up-right" class="h-4 w-4"></i>
             </a>
@@ -581,25 +630,22 @@
     <!-- PRICING OVERLAY (hidden by default) -->
     <div id="pricingOverlay" class="fixed inset-0 z-[90] hidden overflow-y-auto bg-slate-950/75 backdrop-blur-sm p-4 sm:p-8" role="dialog" aria-modal="true" aria-labelledby="pricingOverlayTitle">
       <div class="max-w-5xl mx-auto my-6 rounded-3xl bg-white p-6 sm:p-10 shadow-2xl relative animate-fade-in">
-        <!-- Sticky Header Bar -->
-        <div class="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-2 py-3 mb-6 -mx-6 sm:-mx-10 rounded-t-3xl">
-          <span id="pricingOverlayTitle" class="text-sm font-extrabold uppercase tracking-[.14em] text-royalBlue">Transparent Rates</span>
-          <button type="button" id="closePricingBtn" class="inline-flex items-center justify-center w-10 h-10 rounded-xl text-slate-400 hover:text-navy hover:bg-slate-100 transition" aria-label="Close pricing overlay">
-            <i data-lucide="x" class="h-5 w-5"></i>
-          </button>
-        </div>
+        <!-- Close Button at top-right of the white card -->
+        <button type="button" id="closePricingBtn" class="absolute top-5 right-5 z-20 inline-flex items-center justify-center w-10 h-10 rounded-full bg-slate-100 text-slate-600 hover:bg-[#ecfccb] hover:text-[#4d7c0f] transition" aria-label="Close pricing overlay">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
 
-        <!-- PRICING CONTENT (moved here from main flow) -->
+        <!-- PRICING CONTENT -->
         <section id="pricing" class="mt-0 pt-0 border-0">
           <div class="text-center">
-            <p class="text-base font-extrabold uppercase tracking-[.14em] text-royalBlue">Transparent Rates</p>
+            <p class="text-base font-extrabold uppercase tracking-[.14em] text-[#4d7c0f]">Transparent Rates</p>
             <h2 class="mt-1 text-3xl font-extrabold tracking-tight text-navy sm:text-4xl">Printing &amp; Binding Pricing List</h2>
             <p class="mt-2 text-sm text-slate-500">No hidden costs. Pay strictly according to paper weight and specification.</p>
           </div>
 
           <!-- Printing Rates Table -->
           <div class="mt-10 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div class="bg-navy px-6 py-4 text-white"><h3 class="font-extrabold text-lg">Paper Printing Price Chart</h3></div>
+            <div class="bg-gradient-to-r from-[#132e16] to-[#295c19] px-6 py-4 text-white"><h3 class="font-extrabold text-lg">Paper Printing Price Chart</h3></div>
             <div class="overflow-x-auto">
               <table class="w-full text-left text-sm text-slate-700">
                 <thead class="bg-slate-100 text-xs font-extrabold uppercase text-navy border-b border-slate-200">
@@ -613,15 +659,15 @@
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-200 font-medium">
-                  <tr class="hover:bg-blue-50/50"><td class="px-6 py-3.5 font-bold text-navy">A4</td><td class="px-6 py-3.5">65 GSM</td><td class="px-6 py-3.5">৳ 1.20</td><td class="px-6 py-3.5">৳ 1.40</td><td class="px-6 py-3.5">৳ 1.50</td><td class="px-6 py-3.5">৳ 1.70</td></tr>
-                  <tr class="hover:bg-blue-50/50"><td class="px-6 py-3.5 font-bold text-navy">A4</td><td class="px-6 py-3.5">70 GSM</td><td class="px-6 py-3.5">৳ 1.30</td><td class="px-6 py-3.5">৳ 1.50</td><td class="px-6 py-3.5">৳ 1.60</td><td class="px-6 py-3.5">৳ 1.80</td></tr>
-                  <tr class="hover:bg-blue-50/50"><td class="px-6 py-3.5 font-bold text-navy">A4</td><td class="px-6 py-3.5">80 GSM</td><td class="px-6 py-3.5">৳ 1.50</td><td class="px-6 py-3.5">৳ 1.70</td><td class="px-6 py-3.5">৳ 1.80</td><td class="px-6 py-3.5">৳ 2.00</td></tr>
-                  <tr class="hover:bg-blue-50/50"><td class="px-6 py-3.5 font-bold text-navy">A4</td><td class="px-6 py-3.5">100 GSM</td><td class="px-6 py-3.5">৳ 1.50</td><td class="px-6 py-3.5">৳ 1.80</td><td class="px-6 py-3.5">৳ 2.00</td><td class="px-6 py-3.5">৳ 2.20</td></tr>
-                  <tr class="hover:bg-blue-50/50"><td class="px-6 py-3.5 font-bold text-navy">Legal</td><td class="px-6 py-3.5">70 GSM</td><td class="px-6 py-3.5">৳ 1.50</td><td class="px-6 py-3.5">৳ 1.80</td><td class="px-6 py-3.5">৳ 2.00</td><td class="px-6 py-3.5">৳ 2.20</td></tr>
-                  <tr class="hover:bg-blue-50/50"><td class="px-6 py-3.5 font-bold text-navy">Legal</td><td class="px-6 py-3.5">80 GSM</td><td class="px-6 py-3.5">৳ 1.80</td><td class="px-6 py-3.5">৳ 2.00</td><td class="px-6 py-3.5">৳ 2.20</td><td class="px-6 py-3.5">৳ 2.50</td></tr>
-                  <tr class="hover:bg-blue-50/50"><td class="px-6 py-3.5 font-bold text-navy">Legal</td><td class="px-6 py-3.5">100 GSM</td><td class="px-6 py-3.5">৳ 2.10</td><td class="px-6 py-3.5">৳ 2.20</td><td class="px-6 py-3.5">৳ 2.40</td><td class="px-6 py-3.5">৳ 2.70</td></tr>
-                  <tr class="hover:bg-blue-50/50"><td class="px-6 py-3.5 font-bold text-navy">A3</td><td class="px-6 py-3.5">80 GSM</td><td class="px-6 py-3.5">৳ 3.00</td><td class="px-6 py-3.5">৳ 5.00</td><td class="px-6 py-3.5">৳ 6.00</td><td class="px-6 py-3.5">৳ 10.00</td></tr>
-                  <tr class="hover:bg-blue-50/50"><td class="px-6 py-3.5 font-bold text-navy">A3</td><td class="px-6 py-3.5">100 GSM</td><td class="px-6 py-3.5">৳ 4.00</td><td class="px-6 py-3.5">৳ 6.00</td><td class="px-6 py-3.5">৳ 8.00</td><td class="px-6 py-3.5">৳ 12.00</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">A4</td><td class="px-6 py-3.5">65 GSM</td><td class="px-6 py-3.5">৳ 1.20</td><td class="px-6 py-3.5">৳ 1.40</td><td class="px-6 py-3.5">৳ 1.50</td><td class="px-6 py-3.5">৳ 1.70</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">A4</td><td class="px-6 py-3.5">70 GSM</td><td class="px-6 py-3.5">৳ 1.30</td><td class="px-6 py-3.5">৳ 1.50</td><td class="px-6 py-3.5">৳ 1.60</td><td class="px-6 py-3.5">৳ 1.80</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">A4</td><td class="px-6 py-3.5">80 GSM</td><td class="px-6 py-3.5">৳ 1.50</td><td class="px-6 py-3.5">৳ 1.70</td><td class="px-6 py-3.5">৳ 1.80</td><td class="px-6 py-3.5">৳ 2.00</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">A4</td><td class="px-6 py-3.5">100 GSM</td><td class="px-6 py-3.5">৳ 1.50</td><td class="px-6 py-3.5">৳ 1.80</td><td class="px-6 py-3.5">৳ 2.00</td><td class="px-6 py-3.5">৳ 2.20</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">Legal</td><td class="px-6 py-3.5">70 GSM</td><td class="px-6 py-3.5">৳ 1.50</td><td class="px-6 py-3.5">৳ 1.80</td><td class="px-6 py-3.5">৳ 2.00</td><td class="px-6 py-3.5">৳ 2.20</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">Legal</td><td class="px-6 py-3.5">80 GSM</td><td class="px-6 py-3.5">৳ 1.80</td><td class="px-6 py-3.5">৳ 2.00</td><td class="px-6 py-3.5">৳ 2.20</td><td class="px-6 py-3.5">৳ 2.50</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">Legal</td><td class="px-6 py-3.5">100 GSM</td><td class="px-6 py-3.5">৳ 2.10</td><td class="px-6 py-3.5">৳ 2.20</td><td class="px-6 py-3.5">৳ 2.40</td><td class="px-6 py-3.5">৳ 2.70</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">A3</td><td class="px-6 py-3.5">80 GSM</td><td class="px-6 py-3.5">৳ 3.00</td><td class="px-6 py-3.5">৳ 5.00</td><td class="px-6 py-3.5">৳ 6.00</td><td class="px-6 py-3.5">৳ 10.00</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">A3</td><td class="px-6 py-3.5">100 GSM</td><td class="px-6 py-3.5">৳ 4.00</td><td class="px-6 py-3.5">৳ 6.00</td><td class="px-6 py-3.5">৳ 8.00</td><td class="px-6 py-3.5">৳ 12.00</td></tr>
                 </tbody>
               </table>
             </div>
@@ -629,7 +675,7 @@
 
           <!-- Binding Rates Table -->
           <div class="mt-8 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div class="bg-royalBlue px-6 py-4 text-white"><h3 class="font-extrabold text-lg">Binding Options &amp; Service Charges</h3></div>
+            <div class="bg-[#65a30d] px-6 py-4 text-white"><h3 class="font-extrabold text-lg">Binding Options &amp; Service Charges</h3></div>
             <div class="overflow-x-auto">
               <table class="w-full text-left text-sm text-slate-700">
                 <thead class="bg-slate-100 text-xs font-extrabold uppercase text-navy border-b border-slate-200">
@@ -640,21 +686,21 @@
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-200 font-medium">
-                  <tr class="hover:bg-blue-50/50"><td class="px-6 py-3.5 font-bold text-navy">Pinning</td><td class="px-6 py-3.5">Any page count</td><td class="px-6 py-3.5 font-bold text-royalBlue">৳ 0</td></tr>
-                  <tr class="hover:bg-blue-50/50"><td class="px-6 py-3.5 font-bold text-navy">Spiral Binding</td><td class="px-6 py-3.5">1 – 100 Pages</td><td class="px-6 py-3.5 font-bold text-royalBlue">৳ 70</td></tr>
-                  <tr class="hover:bg-blue-50/50"><td class="px-6 py-3.5 font-bold text-navy">Spiral Binding</td><td class="px-6 py-3.5">101 – 200 Pages</td><td class="px-6 py-3.5 font-bold text-royalBlue">৳ 100</td></tr>
-                  <tr class="hover:bg-blue-50/50"><td class="px-6 py-3.5 font-bold text-navy">Spiral Binding</td><td class="px-6 py-3.5">201 – 500+ Pages (Thick Ring)</td><td class="px-6 py-3.5 font-bold text-royalBlue">৳ 180</td></tr>
-                  <tr class="hover:bg-blue-50/50"><td class="px-6 py-3.5 font-bold text-navy">Hard Cover</td><td class="px-6 py-3.5">Any page count</td><td class="px-6 py-3.5 font-bold text-royalBlue">৳ 150</td></tr>
-                  <tr class="hover:bg-blue-50/50"><td class="px-6 py-3.5 font-bold text-navy">PVC Sheet</td><td class="px-6 py-3.5">Any page count</td><td class="px-6 py-3.5 font-bold text-royalBlue">৳ 25</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">Pinning</td><td class="px-6 py-3.5">Any page count</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 0</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">Spiral Binding</td><td class="px-6 py-3.5">1 – 100 Pages</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 70</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">Spiral Binding</td><td class="px-6 py-3.5">101 – 200 Pages</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 100</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">Spiral Binding</td><td class="px-6 py-3.5">201 – 500+ Pages (Thick Ring)</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 180</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">Hard Cover</td><td class="px-6 py-3.5">Any page count</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 150</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">PVC Sheet</td><td class="px-6 py-3.5">Any page count</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 25</td></tr>
                 </tbody>
               </table>
             </div>
           </div>
         </section>
 
-        <!-- Sticky Footer with CTA -->
-        <div class="sticky bottom-0 z-10 mt-6 border-t border-slate-200 bg-white/95 backdrop-blur-sm px-2 py-4 flex items-center justify-end gap-3 -mx-6 sm:-mx-10 -mb-6 rounded-b-3xl">
-          <button type="button" id="pricingOrderNowBtn" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-navy px-7 font-extrabold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-navy/90">Order Now <i data-lucide="arrow-right" class="h-4 w-4"></i></button>
+        <!-- Order Now Button - Lime-Green gradient, placed at bottom-right below Binding table -->
+        <div class="mt-6 flex justify-end">
+          <button type="button" id="pricingOrderNowBtn" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#65a30d] to-[#84CC16] px-7 font-extrabold text-white shadow-[0_8px_20px_rgba(101,163,13,0.28)] hover:from-[#4d7c0f] hover:to-[#65a30d] hover:-translate-y-0.5 transition-all">Order Now <i data-lucide="arrow-right" class="h-4 w-4"></i></button>
         </div>
       </div>
     </div>
@@ -710,8 +756,11 @@
     <div class="mx-auto mt-12 max-w-7xl border-t border-white/10 pt-6 text-center text-xs text-slate-400">© 2026 Mahajan IT Printing Hub. A sister concern of Mahajan IT Consultancy & Logistics. All rights reserved. </div>
   </footer>
 
-  <script src="app.js?v=11.0"></script>
+  <script src="app.js?v=45.0"></script>
 <script>
+  // Initialize Lucide icons on load
+  if (window.lucide) lucide.createIcons();
+
   // Mobile Menu Toggle
   const mobileMenuBtn = document.getElementById('mobile-menu-btn');
   const mobileMenu = document.getElementById('mobile-menu');
@@ -851,5 +900,63 @@
   });
 
   </script>
+
+  <!-- Printable Receipt (must be direct child of <body> for thermal print CSS) -->
+  <section id="printable-receipt" aria-label="Printable order receipt">
+    <div class="receipt-paper">
+      <!-- Header: Logos + Shop Name -->
+      <div class="text-center mb-3 border-b border-dashed border-slate-400 pb-3">
+        <div class="flex justify-center gap-2 mb-2">
+          <img src="images/Micl Logo.PNG" alt="MICL logo" class="h-8 w-auto object-contain" onerror="this.style.display='none'">
+          <img src="images/MiPh Logo.PNG" alt="MiPh logo" class="h-8 w-auto object-contain" onerror="this.style.display='none'">
+        </div>
+        <h1 class="font-extrabold text-lg receipt-brand">Mahajan IT Printing Hub</h1>
+        <p class="text-xs text-slate-500 mt-0.5">A sister concern of MICL · Nilkhet, Dhaka</p>
+      </div>
+
+      <!-- Order Meta -->
+      <div class="mb-3 text-sm">
+        <div class="font-extrabold receipt-brand mb-1">Order ID: <span id="printReceiptOrderId"></span></div>
+        <div class="mb-1"><span class="text-slate-500">Date & Time: </span><span id="printReceiptDate"></span></div>
+        <div class="mb-1"><span class="text-slate-500">Customer: </span><span id="printReceiptCustomer"></span></div>
+        <div class="mb-1"><span class="text-slate-500">Phone: </span><span id="printReceiptPhone"></span></div>
+        <div class="mb-1"><span class="text-slate-500">Delivery: </span><span id="printReceiptDelivery"></span></div>
+      </div>
+
+      <!-- Print Specifications -->
+      <div class="mb-3 text-sm border-b border-dashed border-slate-400 pb-2">
+        <div class="font-semibold text-slate-700 mb-1">Print Specifications</div>
+        <div class="mb-0.5"><span class="text-slate-500">Paper: </span><span id="printReceiptPaper"></span></div>
+        <div class="mb-0.5"><span class="text-slate-500">Mode: </span><span id="printReceiptMode"></span></div>
+        <div class="mb-0.5"><span class="text-slate-500">Side: </span><span id="printReceiptSide"></span></div>
+        <div class="mb-0.5"><span class="text-slate-500">Copies: </span><span id="printReceiptCopies"></span></div>
+        <div class="mb-0.5"><span class="text-slate-500">Binding: </span><span id="printReceiptBinding"></span></div>
+      </div>
+
+      <!-- Files List -->
+      <div class="mb-3 text-sm border-b border-dashed border-slate-400 pb-2">
+        <div class="font-semibold text-slate-700 mb-1">Files</div>
+        <div id="printReceiptFiles" class="text-slate-600"></div>
+      </div>
+
+      <!-- Payment & Cost Breakdown -->
+      <div class="mb-3 text-sm border-b border-dashed border-slate-400 pb-2">
+        <div class="font-semibold text-slate-700 mb-1">Payment</div>
+        <div class="mb-0.5"><span class="text-slate-500">App: </span><span id="printReceiptPaymentApp"></span></div>
+        <div class="mb-0.5"><span class="text-slate-500">TrxID: </span><span id="printReceiptTrxId" class="font-mono"></span></div>
+      </div>
+
+      <div class="mb-3 text-sm border-b border-dashed border-slate-400 pb-2">
+        <div class="font-semibold text-slate-700 mb-1">Cost Breakdown</div>
+        <div id="printReceiptCosts" class="text-slate-600 space-y-0.5"></div>
+      </div>
+
+      <div class="text-lg font-extrabold text-right border-t-2 border-slate-700 pt-2 receipt-brand">
+        TOTAL: <span id="printReceiptTotal"></span>
+      </div>
+
+      <footer class="mt-3 text-center text-xs text-slate-500">Thank you for choosing Mahajan IT Printing Hub.</footer>
+    </div>
+  </section>
 </body>
 </html>

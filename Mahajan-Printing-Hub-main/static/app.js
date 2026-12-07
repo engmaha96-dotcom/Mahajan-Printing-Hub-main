@@ -7,13 +7,13 @@ if (window.pdfjsLib) {
 const MAX_FILES = 10;
 const MAX_TOTAL_FILE_BYTES = 200 * 1024 * 1024;
 
-// Exact per-page printing rates (BDT) from the DESIGN.md pricing table
+// Exact per-page printing rates (BDT) from the pricing table in static/index.html
 // Format: [bw_single, bw_double, color_single, color_double]
 const PRINT_RATES = {
   A4: {
     '65': [1.20, 1.40, 1.50, 1.70],
     '70': [1.30, 1.50, 1.60, 1.80],
-    '80': [1.40, 1.60, 1.80, 2.00],
+    '80': [1.50, 1.70, 1.80, 2.00],
     '100': [1.50, 1.80, 2.00, 2.20],
   },
   Legal: {
@@ -84,14 +84,65 @@ if (dropZone) {
 }
 
 async function getPdfPageCount(file) {
+  let arrayBuffer;
   try {
-    const arrayBuffer = await file.arrayBuffer();
-    const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-    return pdfDoc.numPages;
-  } catch (err) {
-    console.error('Error reading PDF pages:', err);
-    return 1; // Fallback: default to 1 page so file still displays
+    arrayBuffer = await file.arrayBuffer();
+  } catch (e) {
+    console.error('Could not read file buffer:', e);
+    return 1;
   }
+
+  // Try PDF.js first (clone buffer with .slice(0) so it is not detached if pdf.js fails)
+  try {
+    const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer.slice(0), disableAutoFetch: true, disableStream: true }).promise;
+    if (pdfDoc.numPages > 0) return pdfDoc.numPages;
+    console.warn('PDF.js returned 0 pages, trying binary regex fallback');
+  } catch (err) {
+    console.warn('PDF.js failed, trying binary regex fallback:', err);
+  }
+
+  // Universal binary regex fallback: scan up to 200 MB in 4 MB chunks
+  try {
+    const uint8 = new Uint8Array(arrayBuffer);
+    const scanLimit = Math.min(uint8.length, 200 * 1024 * 1024);
+    const CHUNK_SIZE = 4 * 1024 * 1024;
+    let text = '';
+    for (let offset = 0; offset < scanLimit; offset += CHUNK_SIZE) {
+      const end = Math.min(offset + CHUNK_SIZE, scanLimit);
+      text += new TextDecoder('latin1', { fatal: false }).decode(uint8.subarray(offset, end));
+    }
+
+    // First: look for /Count inside /Type /Pages objects (bounded to prevent backtracking)
+    let maxRootCount = 0;
+    {
+      const rootPagesPattern = /\/Type\s*\/Pages[^>]{0,300}\/Count\s+(\d+)/g;
+      let match;
+      while ((match = rootPagesPattern.exec(text)) !== null) {
+        const count = Number(match[1]);
+        if (count > maxRootCount) maxRootCount = count;
+      }
+      const reversePattern = /\/Count\s+(\d+)[^>]{0,300}\/Type\s*\/Pages\b/g;
+      while ((match = reversePattern.exec(text)) !== null) {
+        const count = Number(match[1]);
+        if (count > maxRootCount) maxRootCount = count;
+      }
+    }
+
+    // Second: count leaf /Page objects (excluding /Pages)
+    const pageMatches = text.match(/\/Type\s*\/Page\b(?!s)/g);
+    const pagesMatches = text.match(/\/Type\s*\/Pages\b/g);
+    const leafCount = pageMatches
+      ? pageMatches.length - (pagesMatches ? pagesMatches.length : 0)
+      : 0;
+
+    const count = Math.max(maxRootCount, leafCount);
+    if (count > 0) return count;
+  } catch (e) {
+    console.error('Binary regex fallback failed:', e);
+  }
+
+  // Final fallback
+  return 1;
 }
 
 // Render a single file card
@@ -121,15 +172,26 @@ function renderFileCard(file, index) {
 async function handleFiles(files) {
   const selectedFiles = Array.from(files).filter(candidate => candidate.type === 'application/pdf' || candidate.name.toLowerCase().endsWith('.pdf'));
 
-  // Enforce max files limit
-  if (selectedFiles.length > MAX_FILES) {
+  // --- Cumulative & Duplicate checks BEFORE adding ---
+  // Check duplicate filenames against existing uploadedFiles (case-insensitive)
+  const existingNamesLower = new Set(uploadedFiles.map(f => f.name.toLowerCase()));
+  for (const file of selectedFiles) {
+    if (existingNamesLower.has(file.name.toLowerCase())) {
+      showFileLimitModal(DUPLICATE_FILE_MESSAGE);
+      return;
+    }
+  }
+
+  // Check cumulative file count
+  if (uploadedFiles.length + selectedFiles.length > MAX_FILES) {
     showFileLimitModal('একসাথে ১০টার বেশি ফাইল আপলোড করা যাবে না।');
     return;
   }
 
-  // Enforce max total size (200 MB)
-  const totalBytes = selectedFiles.reduce((sum, f) => sum + f.size, 0);
-  if (totalBytes > MAX_TOTAL_FILE_BYTES) {
+  // Check cumulative total bytes
+  const existingBytes = uploadedFiles.reduce((sum, f) => sum + f.size, 0);
+  const newBytes = selectedFiles.reduce((sum, f) => sum + f.size, 0);
+  if (existingBytes + newBytes > MAX_TOTAL_FILE_BYTES) {
     showFileLimitModal('২০০ MB এর বেশি ফাইল আপলোড করা যাবে না।');
     return;
   }
@@ -145,26 +207,57 @@ async function handleFiles(files) {
   // Render file cards immediately so user sees something right away
   renderFileList();
 
-  // Now read page counts from pdf.js in parallel (don't block the UI)
-  for (const file of nowAdded) {
-    try {
-      file.page_count = await getPdfPageCount(file);
-    } catch (err) {
-      // If pdf.js fails (encrypted, corrupted, etc.), default to 1 page
-      file.page_count = 1;
-      console.error('PDF page count failed, defaulting to 1:', err);
+  // Try fast /api/count-pages endpoint first for PyMuPDF-accurate counts
+  let pagesResolved = false;
+  try {
+    const formDataForCount = new FormData();
+    for (const file of nowAdded) {
+      if (file && file instanceof File) {
+        formDataForCount.append('files', file);
+      }
+    }
+    if (formDataForCount.get('files')) {
+      const countResponse = await fetch('/api/count-pages', {
+        method: 'POST',
+        body: formDataForCount,
+      });
+      if (countResponse.ok) {
+        const countData = await countResponse.json();
+        if (countData.files && Array.isArray(countData.files)) {
+          countData.files.forEach((serverFile, i) => {
+            if (nowAdded[i]) {
+              nowAdded[i].page_count = Number(serverFile.page_count) || 1;
+            }
+          });
+          pagesResolved = true;
+        }
+      }
+    }
+  } catch (countErr) {
+    console.warn('Fast count-pages endpoint failed, falling back to client-side:', countErr);
+  }
+
+  // Fallback to client-side pdf.js/binary regex if server failed
+  if (!pagesResolved) {
+    for (const file of nowAdded) {
+      try {
+        file.page_count = await getPdfPageCount(file);
+      } catch (err) {
+        file.page_count = 1;
+        console.error('PDF page count failed, defaulting to 1:', err);
+      }
     }
   }
 
-  calculatedOrder = null;
-
+  // Re-render with resolved page counts and update local bill
   renderFileList();
   calculateTotalPagesAndBillLocally();
+
+  calculatedOrder = null;
+
+  // Sync local page counts & bill, then server-verified sync
   if (uploadedFiles.length > 0) {
-    // Trigger Live Bill recalculation with current options
-    const currentPages = uploadedFiles.reduce((sum, f) => sum + (f.page_count || 0), 0);
-    updateBill(currentPages);
-    if (uploadedFiles.length > 0) calculatePrice().catch(showCalculationError);
+    await calculatePrice();
   }
 }
 
@@ -237,15 +330,19 @@ function calculateTotalPagesAndBillLocally() {
   updateBill(totalPages);
 }
 
-function spiralBindingCost(pageCount) {
-  if (pageCount <= 100) return 70;
-  if (pageCount <= 200) return 100;
+function spiralBindingCost(totalSheets) {
+  if (totalSheets <= 50) return 70;
+  if (totalSheets <= 150) return 100;
   return 180;
 }
 
 function currentBindingCost(pageCount, details) {
   const bindingVal = document.getElementById('binding').value;
-  if (bindingVal === 'spiral') return spiralBindingCost(pageCount);
+  const printSide = selectedValue('print_side') || 'single';
+  const copies = parseInt(document.getElementById('copies')?.value) || 1;
+  const totalSheets = printSide === 'double' ? Math.ceil(pageCount / 2) * copies : pageCount * copies;
+
+  if (bindingVal === 'spiral') return spiralBindingCost(totalSheets);
   if (bindingVal === 'hardcover') return 150;
   if (bindingVal === 'pvc') return 25;
   return 0;
@@ -266,7 +363,10 @@ function updateBill(pages, details = null) {
   const billAdvance = document.getElementById('billAdvance');
   const billTotal = document.getElementById('billTotal');
 
-  if (pages === 0) {
+  // Use server-verified page_count if available in details
+  const effectivePages = (details && details.page_count !== undefined) ? Number(details.page_count) : pages;
+
+  if (effectivePages === 0) {
     if (billPages) billPages.innerText = '0 pages';
     if (billPrint) billPrint.innerText = '৳ 0.00';
     if (billBinding) billBinding.innerText = '৳ 0.00';
@@ -276,10 +376,16 @@ function updateBill(pages, details = null) {
     return;
   }
 
-  const bindingCost = currentBindingCost(pages);
+  const bindingCost = currentBindingCost(effectivePages);
   const deliveryCost = getDeliveryCost();
   let printCost = 0;
   let advancePayable = 0;
+
+  // Always read current selections for live spec updates
+  const paperSize = selectedValue('paper_size') || 'A4';
+  const gsm = document.getElementById('gsm')?.value || '80';
+  const colorType = selectedValue('color_type') || 'bw';
+  const printSide = selectedValue('print_side') || 'single';
 
   if (details) {
     // Use server-calculated values
@@ -292,22 +398,18 @@ function updateBill(pages, details = null) {
     billDelivery.innerText = `৳ ${serverDeliveryCost.toFixed(2)}`;
   } else {
     // Use client-side exact calculation
-    const paperSize = selectedValue('paper_size') || 'A4';
-    const gsm = document.getElementById('gsm')?.value || '80';
-    const colorType = selectedValue('color_type') || 'bw';
-    const printSide = selectedValue('print_side') || 'single';
     const copies = parseInt(document.getElementById('copies')?.value) || 1;
 
-    printCost = calculatePrintCost(paperSize, gsm, colorType, printSide, pages, copies);
-    const bindingCost = currentBindingCost(pages);
-    advancePayable = printCost + bindingCost;
+    printCost = calculatePrintCost(paperSize, gsm, colorType, printSide, effectivePages, copies);
+    const bindingCostLocal = currentBindingCost(effectivePages);
+    advancePayable = printCost + bindingCostLocal;
     billPrint.innerText = `৳ ${printCost.toFixed(2)}`;
-    billBinding.innerText = `৳ ${bindingCost.toFixed(2)}`;
+    billBinding.innerText = `৳ ${bindingCostLocal.toFixed(2)}`;
   }
 
   const grandTotal = advancePayable + deliveryCost;
 
-  if (billPages) billPages.innerText = `${pages} pages`;
+  if (billPages) billPages.innerText = `${effectivePages} pages`;
   if (billDelivery) billDelivery.innerText = `৳ ${deliveryCost.toFixed(2)}`;
   if (billAdvance) billAdvance.innerText = `৳ ${advancePayable.toFixed(2)}`;
   if (billTotal) billTotal.innerText = `৳ ${grandTotal.toFixed(2)}`;
@@ -321,19 +423,19 @@ async function calculatePrice() {
   // Ensure GSM is valid for current paper size before sending to server
   syncGsmOptions();
 
-  const paperSize = selectedValue('paper_size') || 'A4';
+  let paperSize = selectedValue('paper_size') || 'A4';
   const gsm = document.getElementById('gsm')?.value || '80';
-  const colorType = selectedValue('color_type') || 'bw';
-  const printSide = selectedValue('print_side') || 'single';
+  let colorType = selectedValue('color_type') || 'bw';
+  let printSide = selectedValue('print_side') || 'single';
   const copies = Math.max(1, Math.min(100, parseInt(document.getElementById('copies')?.value) || 1));
-  const binding = document.getElementById('binding')?.value || 'pinning';
-  const deliveryOption = document.getElementById('deliveryOption')?.value || 'pickup';
+  let binding = document.getElementById('binding')?.value || 'pinning';
+  let deliveryOption = document.getElementById('deliveryOption')?.value || 'pickup';
 
   const pageCount = uploadedFiles.reduce((sum, f) => sum + (f.page_count || 1), 0);
-  const totalSheets = printSide === 'double' ? Math.ceil(pageCount / 2) : pageCount;
+  const totalSheets = printSide === 'double' ? Math.ceil(pageCount / 2) * copies : pageCount * copies;
 
   const printCost = calculatePrintCost(paperSize, gsm, colorType, printSide, pageCount, copies);
-  const bindingCost = currentBindingCost(pageCount) * copies;
+  const bindingCost = currentBindingCost(pageCount);
   const deliveryCost = getDeliveryCost();
   const advancePayable = printCost + bindingCost;
   const grandTotal = advancePayable + deliveryCost;
@@ -414,6 +516,22 @@ async function calculatePrice() {
       if (data.delivery_cost !== undefined) calculatedOrder.delivery_cost = data.delivery_cost;
       if (data.advance_payable !== undefined) calculatedOrder.advance_payable = data.advance_payable;
       if (data.grand_total !== undefined) calculatedOrder.grand_total = data.grand_total;
+
+      // Sync server-verified page counts back into uploadedFiles
+      if (data.files && Array.isArray(data.files)) {
+        data.files.forEach((serverFile, i) => {
+          if (uploadedFiles[i] && serverFile.page_count !== undefined) {
+            uploadedFiles[i].page_count = serverFile.page_count;
+          }
+        });
+        renderFileList();
+        if (totalPageNum) totalPageNum.innerText = data.page_count;
+      }
+
+      // Update all bill elements with server-verified values
+      const effectivePages = (data.page_count !== undefined && Number(data.page_count) > 0) ? Number(data.page_count) : pageCount;
+      updateBill(effectivePages, data);
+      return calculatedOrder;
     } else {
       // Show server validation error in UI
       let detail = 'Price calculation failed';
@@ -437,7 +555,9 @@ async function calculatePrice() {
     console.debug('Backend calculate sync skipped:', e);
   }
 
-  updateBill(pageCount, calculatedOrder);
+  // Use server-verified page_count from calculatedOrder for final bill sync
+  const finalPageCount = (calculatedOrder.page_count !== undefined && Number(calculatedOrder.page_count) > 0) ? Number(calculatedOrder.page_count) : pageCount;
+  updateBill(finalPageCount, calculatedOrder);
   return calculatedOrder;
 }
 
@@ -494,23 +614,50 @@ document.querySelectorAll('input[name="paper_size"], input[name="color_type"], i
   control.addEventListener('change', () => {
     syncGsmOptions();
     const currentPages = uploadedFiles.reduce((sum, f) => sum + (f.page_count || 0), 0);
-    if (calculatedOrder) {
-      const bindingCost = currentBindingCost(currentPages, calculatedOrder);
-      const deliveryCost = getDeliveryCost();
-      const advancePayable = Number(calculatedOrder.print_cost) + bindingCost;
-      updateBill(currentPages, {
-        ...calculatedOrder,
-        binding_cost: bindingCost,
-        delivery_cost: deliveryCost,
-        advance_payable: advancePayable,
-        grand_total: advancePayable + deliveryCost,
-      });
-    } else {
-      updateBill(currentPages);
-    }
+    // Always recompute printCost client-side immediately on option change
+    const paperSize = selectedValue('paper_size') || 'A4';
+    const gsm = document.getElementById('gsm')?.value || '80';
+    const colorType = selectedValue('color_type') || 'bw';
+    const printSide = selectedValue('print_side') || 'single';
+    const copies = parseInt(document.getElementById('copies')?.value) || 1;
+    const printCost = calculatePrintCost(paperSize, gsm, colorType, printSide, currentPages, copies);
+    const bindingCost = currentBindingCost(currentPages);
+    const deliveryCost = getDeliveryCost();
+    const advancePayable = printCost + bindingCost;
+    const grandTotal = advancePayable + deliveryCost;
+    updateBill(currentPages, {
+      print_cost: printCost,
+      binding_cost: bindingCost,
+      delivery_cost: deliveryCost,
+      advance_payable: advancePayable,
+      grand_total: grandTotal,
+    });
     if (uploadedFiles.length > 0) calculatePrice().catch(showCalculationError);
   });
 });
+
+// Also listen to input event on #copies for immediate Live Bill update when typing
+document.getElementById('copies')?.addEventListener('input', () => {
+  const currentPages = uploadedFiles.reduce((sum, f) => sum + (f.page_count || 0), 0);
+  const paperSize = selectedValue('paper_size') || 'A4';
+  const gsm = document.getElementById('gsm')?.value || '80';
+  const colorType = selectedValue('color_type') || 'bw';
+  const printSide = selectedValue('print_side') || 'single';
+  const copies = parseInt(document.getElementById('copies')?.value) || 1;
+  const printCost = calculatePrintCost(paperSize, gsm, colorType, printSide, currentPages, copies);
+  const bindingCost = currentBindingCost(currentPages);
+  const deliveryCost = getDeliveryCost();
+  const advancePayable = printCost + bindingCost;
+  const grandTotal = advancePayable + deliveryCost;
+  updateBill(currentPages, {
+    print_cost: printCost,
+    binding_cost: bindingCost,
+    delivery_cost: deliveryCost,
+    advance_payable: advancePayable,
+    grand_total: grandTotal,
+  });
+});
+
 syncGsmOptions();
 
 document.querySelectorAll('input[name="payment_method"]').forEach((control) => {
@@ -539,16 +686,39 @@ function populateOrderSummary(data) {
   const container = document.getElementById('orderSummaryContent');
   if (!container) return;
   const advance = Number(data.advance_payable || (Number(data.print_cost) + Number(data.binding_cost)));
+
+  // HTML escape helper
+  const escapeHtml = (str) => String(str || '').replace(/[&<>"']/g, s => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[s]));
+
+  // Build uploaded files list from data.files or uploadedFiles fallback
+  const files = (data.files && Array.isArray(data.files) && data.files.length > 0)
+    ? data.files
+    : (window.uploadedFiles || []).map(f => ({ file_name: f.name, page_count: f.page_count }));
+
+  const filesHtml = files.map(f => {
+    const name = escapeHtml(f.file_name);
+    const pages = f.page_count !== undefined ? f.page_count : '?';
+    return `<div class="flex items-center gap-2 text-sm"><span class="text-slate-400">•</span><span class="text-slate-700 font-medium">${name}</span><span class="text-slate-400">(${pages} pages)</span></div>`;
+  }).join('');
+
+  const printMode = data.color_type === 'color' ? 'Color' : 'Black & White';
+  const printSide = data.print_side === 'double' ? 'Double-sided' : 'Single-sided';
+  const bindingLabel = document.getElementById('binding')?.selectedOptions[0]?.textContent || data.binding || '-';
+  const deliveryLabel = data.delivery_option === 'dhaka' ? 'Inside Dhaka (৳69 COD)'
+    : data.delivery_option === 'outside_dhaka' ? 'Outside Dhaka (৳149 COD)'
+    : 'Pickup';
+
   container.innerHTML = `
-    <div class="flex justify-between gap-4 text-sm"><span class="text-slate-600">Files</span><strong class="text-navy">${data.file_count}</strong></div>
-    <div class="flex justify-between gap-4 text-sm"><span class="text-slate-600">Pages / Sheets</span><strong class="text-navy">${data.page_count} / ${data.total_sheets}</strong></div>
+    <div class="flex justify-between gap-4 text-sm"><span class="text-slate-600">Uploaded Files</span><strong class="text-navy">${data.file_count}</strong></div>
+    <div class="mt-2 ml-4 space-y-1">${filesHtml}</div>
+    <div class="flex justify-between gap-4 text-sm mt-2"><span class="text-slate-600">Total Pages</span><strong class="text-navy">${data.page_count} pages</strong></div>
     <div class="flex justify-between gap-4 text-sm"><span class="text-slate-600">Copies</span><strong class="text-navy">${data.copies}</strong></div>
-    <div class="flex justify-between gap-4 text-sm"><span class="text-slate-600">Paper Size</span><strong class="text-navy">${data.paper_size || '-'}</strong></div>
-    <div class="flex justify-between gap-4 text-sm"><span class="text-slate-600">GSM</span><strong class="text-navy">${data.gsm || '-'}</strong></div>
-    <div class="flex justify-between gap-4 text-sm"><span class="text-slate-600">Color Type</span><strong class="text-navy">${data.color_type || '-'}</strong></div>
-    <div class="flex justify-between gap-4 text-sm"><span class="text-slate-600">Print Side</span><strong class="text-navy">${data.print_side || '-'}</strong></div>
-    <div class="flex justify-between gap-4 text-sm"><span class="text-slate-600">Binding</span><strong class="text-navy">${document.getElementById('binding').selectedOptions[0]?.textContent || '-'}</strong></div>
-    <div class="flex justify-between gap-4 text-sm border-t border-slate-200 pt-2"><span class="text-slate-600">Delivery</span><strong class="text-navy">${data.delivery_option === 'dhaka' ? 'Inside Dhaka (৳69 COD)' : data.delivery_option === 'outside_dhaka' ? 'Outside Dhaka (৳149 COD)' : 'Pickup'}</strong></div>
+    <div class="flex justify-between gap-4 text-sm"><span class="text-slate-600">Paper Size</span><strong class="text-navy">${data.paper_size || 'A4'}</strong></div>
+    <div class="flex justify-between gap-4 text-sm"><span class="text-slate-600">Paper Weight</span><strong class="text-navy">${data.gsm || '80'} GSM</strong></div>
+    <div class="flex justify-between gap-4 text-sm"><span class="text-slate-600">Print Mode</span><strong class="text-navy">${printMode}</strong></div>
+    <div class="flex justify-between gap-4 text-sm"><span class="text-slate-600">Print Side</span><strong class="text-navy">${printSide}</strong></div>
+    <div class="flex justify-between gap-4 text-sm"><span class="text-slate-600">Binding</span><strong class="text-navy">${bindingLabel}</strong></div>
+    <div class="flex justify-between gap-4 text-sm border-t border-slate-200 pt-2"><span class="text-slate-600">Delivery</span><strong class="text-navy">${deliveryLabel}</strong></div>
     <div class="flex justify-between gap-4 text-base text-navy font-bold border-t border-slate-200 pt-3"><span>Advance Payable (Print + Binding)</span><strong>৳ ${advance.toFixed(2)}</strong></div>
     <div class="flex justify-between gap-4 text-sm text-slate-600"><span>Delivery Charge (COD - Pay on Delivery)</span><strong>৳ ${Number(data.delivery_cost).toFixed(2)}</strong></div>
     <div class="flex justify-between gap-4 text-lg text-gold font-black border-t border-slate-200 pt-2"><span>Total Grand Bill</span><strong>৳ ${Number(data.grand_total).toFixed(2)}</strong></div>`;
@@ -564,7 +734,42 @@ function setupPaymentValidation() {
   const paymentApp = document.getElementById('paymentApp');
   const trxId = document.getElementById('trxId');
   const paymentMobile = document.getElementById('paymentMobile');
+  const paymentMobileLabel = document.getElementById('paymentMobileLabel');
+  const sameAsContactWrap = document.getElementById('sameAsContactWrap');
+  const sameAsContactPhone = document.getElementById('sameAsContactPhone');
+  const customerPhone = document.getElementById('customerPhone');
   const submitBtn = document.getElementById('submitOrder');
+
+  const MFS_APPS = ['bkash', 'nagad', 'rocket', 'upay', 'tap', 'islamic_wallet', 'surecash'];
+
+  function updatePaymentMobileField() {
+    const app = paymentApp.value;
+    const isBankApp = app === 'bank_app';
+    const isMfsApp = MFS_APPS.includes(app);
+
+    if (isBankApp) {
+      paymentMobileLabel.textContent = 'Bank Name *';
+      paymentMobile.placeholder = 'e.g. BRAC Bank, City Bank, Islami Bank...';
+      paymentMobile.type = 'text';
+      sameAsContactWrap.classList.add('hidden');
+      sameAsContactPhone.checked = false;
+      // Clear if it was auto-filled with contact phone
+      if (paymentMobile.value === customerPhone?.value?.trim()) {
+        paymentMobile.value = '';
+      }
+    } else {
+      // MFS apps or empty selection
+      paymentMobileLabel.textContent = 'Payment Mobile Number *';
+      paymentMobile.placeholder = 'e.g. 01XXXXXXXXX';
+      paymentMobile.type = 'tel';
+      sameAsContactWrap.classList.remove('hidden');
+      // Auto-fill if checkbox is checked
+      if (sameAsContactPhone.checked && customerPhone?.value) {
+        paymentMobile.value = customerPhone.value.trim();
+      }
+    }
+    validateConfirmButton();
+  }
 
   function validateConfirmButton() {
     const hasApp = paymentApp && paymentApp.value !== '';
@@ -574,34 +779,73 @@ function setupPaymentValidation() {
     if (submitBtn) {
       if (hasApp && hasTrxId && hasMobile) {
         submitBtn.disabled = false;
-        submitBtn.classList.remove('bg-slate-300', 'text-slate-500', 'cursor-not-allowed');
-        submitBtn.classList.add('bg-gold', 'text-white', 'hover:-translate-y-0.5', 'shadow-md');
+        submitBtn.classList.remove('bg-slate-300', 'text-slate-500', 'cursor-not-allowed', 'bg-gold', 'hover:-translate-y-0.5', 'shadow-md');
+        submitBtn.classList.add('bg-gradient-to-r', 'from-[#65a30d]', 'to-[#84CC16]', 'text-white', 'hover:from-[#4d7c0f]', 'hover:to-[#65a30d]', 'hover:-translate-y-0.5', 'shadow-[0_8px_20px_rgba(101,163,13,0.28)]', 'transition-all');
       } else {
         submitBtn.disabled = true;
-        submitBtn.classList.remove('bg-gold', 'text-white', 'hover:-translate-y-0.5', 'shadow-md');
+        submitBtn.classList.remove('bg-gradient-to-r', 'from-[#65a30d]', 'to-[#84CC16]', 'text-white', 'hover:from-[#4d7c0f]', 'hover:to-[#65a30d]', 'hover:-translate-y-0.5', 'shadow-[0_8px_20px_rgba(101,163,13,0.28)]', 'transition-all', 'bg-gold', 'hover:-translate-y-0.5', 'shadow-md');
         submitBtn.classList.add('bg-slate-300', 'text-slate-500', 'cursor-not-allowed');
       }
     }
   }
 
-  if (paymentApp) paymentApp.addEventListener('change', validateConfirmButton);
+  // Event listeners
+  if (paymentApp) paymentApp.addEventListener('change', updatePaymentMobileField);
   if (trxId) trxId.addEventListener('input', validateConfirmButton);
   if (paymentMobile) paymentMobile.addEventListener('input', validateConfirmButton);
+  if (sameAsContactPhone) {
+    sameAsContactPhone.addEventListener('change', () => {
+      if (sameAsContactPhone.checked && customerPhone?.value && paymentApp.value !== 'bank_app') {
+        paymentMobile.value = customerPhone.value.trim();
+      } else if (!sameAsContactPhone.checked) {
+        paymentMobile.value = '';
+      }
+      validateConfirmButton();
+    });
+  }
 
-  // Initial validation
-  validateConfirmButton();
+  // Initial setup
+  updatePaymentMobileField();
 }
 
 function downloadQrCode() {
   const qrImg = document.getElementById('merchantQrImg');
-  if (qrImg && qrImg.src && !qrImg.src.includes('data:')) {
-    const link = document.createElement('a');
-    link.href = qrImg.src;
-    link.download = 'bKash-Merchant-QR.png';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  }
+  const btn = document.getElementById('downloadQrBtn');
+  if (!qrImg || !qrImg.src || qrImg.src.includes('data:')) return;
+
+  // Try Blob-based download for reliability
+  fetch(qrImg.src)
+    .then(res => res.blob())
+    .then(blob => {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'Mahajan-IT-Bangla-QR.png';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      // Button feedback
+      if (btn) {
+        const originalHTML = btn.innerHTML;
+        btn.innerHTML = `<i data-lucide="check" class="w-4 h-4"></i> Downloaded!`;
+        if (window.lucide) lucide.createIcons();
+        setTimeout(() => {
+          btn.innerHTML = originalHTML;
+          if (window.lucide) lucide.createIcons();
+        }, 2000);
+      }
+    })
+    .catch(() => {
+      // Fallback: anchor download
+      const link = document.createElement('a');
+      link.href = qrImg.src;
+      link.download = 'Mahajan-IT-Bangla-QR.png';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    });
 }
 
 function copyMerchantNumber() {
@@ -622,44 +866,60 @@ function copyMerchantNumber() {
   });
 }
 
-const escapeReceiptHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": '&#039;' }[character]));
+const escapeReceiptHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[character]));
 function populatePrintableReceipt(orderId, data, customer) {
   const files = data.files || uploadedFiles.map((file) => ({ file_name: file.name, page_count: file.page_count || 0 }));
+  const fmt = (val) => `৳ ${Number(val || 0).toFixed(2)}`;
+
+  // Order Meta
   document.getElementById('printReceiptOrderId').innerText = orderId;
   document.getElementById('printReceiptDate').innerText = new Date().toLocaleString();
   document.getElementById('printReceiptCustomer').innerText = customer;
-  document.getElementById('printReceiptFiles').innerHTML = files.map((file) => `<span>${escapeReceiptHtml(file.file_name)} · ${file.page_count} pages</span>`).join('');
-  document.getElementById('printReceiptBinding').innerText = document.getElementById('binding').selectedOptions[0].textContent;
-  document.getElementById('printReceiptTrxId').innerText = document.getElementById('trxId').value || 'Cash on delivery';
+  document.getElementById('printReceiptPhone').innerText = document.getElementById('customerPhone')?.value || '';
+  const deliveryOption = document.getElementById('deliveryOption')?.value || 'dhaka';
+  const deliveryLabel = deliveryOption === 'dhaka' ? 'Inside Dhaka (৳69 COD)'
+    : deliveryOption === 'outside_dhaka' ? 'Outside Dhaka (৳149 COD)'
+    : 'Pickup';
+  document.getElementById('printReceiptDelivery').innerText = deliveryLabel;
+
+  // Print Specifications
+  const paperSize = document.getElementById('paper_size')?.value || data.paper_size || 'A4';
+  const gsm = document.getElementById('gsm')?.value || data.gsm || '80';
+  const colorType = document.getElementById('color_type')?.value || data.color_type || 'bw';
+  const printSide = document.getElementById('print_side')?.value || data.print_side || 'single';
+  const copies = document.getElementById('copies')?.value || data.copies || 1;
+  const bindingLabel = document.getElementById('binding')?.selectedOptions[0]?.textContent || data.binding || '-';
+  document.getElementById('printReceiptPaper').innerText = `${paperSize} · ${gsm} GSM`;
+  document.getElementById('printReceiptMode').innerText = colorType === 'color' ? 'Color' : 'Black & White';
+  document.getElementById('printReceiptSide').innerText = printSide === 'double' ? 'Double-sided' : 'Single-sided';
+  document.getElementById('printReceiptCopies').innerText = copies;
+  document.getElementById('printReceiptBinding').innerText = bindingLabel;
+
+  // Files List
+  document.getElementById('printReceiptFiles').innerHTML = files.map((file) =>
+    `<div>${escapeReceiptHtml(file.file_name)} — ${file.page_count} pages</div>`
+  ).join('');
+
+  // Payment
+  const paymentApp = data.payment_app || document.getElementById('paymentApp')?.value || '-';
+  const trxId = data.trx_id || document.getElementById('trxId')?.value || 'Cash on delivery';
+  document.getElementById('printReceiptPaymentApp').innerText = paymentApp;
+  document.getElementById('printReceiptTrxId').innerText = trxId;
+
+  // Cost Breakdown
+  const printCost = Number(data.print_cost || 0);
+  const bindingCost = Number(data.binding_cost || 0);
+  const deliveryCost = Number(data.delivery_cost || 0);
+  const advancePaid = printCost + bindingCost;
+  const grandTotal = Number(data.grand_total || 0);
   document.getElementById('printReceiptCosts').innerHTML = `
-    <div class="flex justify-between gap-4"><span>Printing</span><strong>৳ ${Number(data.print_cost).toFixed(2)}</strong></div>
-    <div class="flex justify-between gap-4"><span>Binding</span><strong>৳ ${Number(data.binding_cost).toFixed(2)}</strong></div>
-    <div class="flex justify-between gap-4"><span>Delivery (COD)</span><strong>৳ ${Number(data.delivery_cost).toFixed(2)}</strong></div>
-    <div class="flex justify-between gap-4 border-t pt-2 text-royalBlue"><span>Advance Paid</span><strong>৳ ${(Number(data.print_cost) + Number(data.binding_cost)).toFixed(2)}</strong></div>`;
-  document.getElementById('printReceiptTotal').innerText = `৳ ${Number(data.grand_total).toFixed(2)}`;
-  // Add Micl Logo and MiPh Logo for POS thermal receipt
-  const logoContainer = document.querySelector('.flex.items-center.gap-4');
-  if (logoContainer) {
-    // Remove any existing logos first to ensure clean state
-    const existingLogos = logoContainer.querySelectorAll('img');
-    existingLogos.forEach(logo => logo.remove());
+    <div><span class="text-slate-500">Print Cost: </span><span>${fmt(printCost)}</span></div>
+    <div><span class="text-slate-500">Binding Cost: </span><span>${fmt(bindingCost)}</span></div>
+    <div class="border-t border-dashed border-slate-400 pt-1"><span class="text-slate-500">Advance Paid: </span><span class="font-semibold text-royalBlue">${fmt(advancePaid)}</span></div>
+    <div><span class="text-slate-500">Delivery (COD): </span><span>${fmt(deliveryCost)}</span></div>`;
 
-    // Add Micl Logo
-    const miClLogo = document.createElement('img');
-    miClLogo.src = 'images/Micl Logo.PNG';
-    miClLogo.alt = 'MICL logo';
-    miClLogo.className = 'h-16 w-16 object-contain';
-    miClLogo.onerror = () => miClLogo.style.display = 'none';
-    logoContainer.appendChild(miClLogo);
-
-    // Add MiPh Logo
-    const miPhLogo = document.createElement('img');
-    miPhLogo.src = 'images/MiPh Logo.PNG';
-    miPhLogo.alt = 'MiPh logo';
-    miPhLogo.className = 'h-16 w-16 object-contain';
-    miPhLogo.onerror = () => miPhLogo.style.display = 'none';
-    logoContainer.appendChild(miPhLogo);
-  }
+  // Total
+  document.getElementById('printReceiptTotal').innerText = fmt(grandTotal);
 }
 
 document.getElementById('printReceiptBtn')?.addEventListener('click', () => {
@@ -693,26 +953,97 @@ document.getElementById('copyOrderIdBtn')?.addEventListener('click', () => {
 // Step Navigation
 const steps = document.querySelectorAll('.step-panel');
 const progressSteps = document.querySelectorAll('.progress-step');
+let maxReachedStep = 1; // Track furthest step user has reached
 
 window.goToStep = (stepNumber) => {
+  // Clamp stepNumber between 1 and 4
+  stepNumber = Math.max(1, Math.min(4, stepNumber));
+
+  // Update maxReachedStep if moving forward
+  if (stepNumber > maxReachedStep) {
+    maxReachedStep = stepNumber;
+  }
+
+  // Show/hide step panels
   steps.forEach(s => s.classList.add('hidden'));
   const target = document.querySelector(`.step-panel[data-panel="${stepNumber}"]`);
   if (target) target.classList.remove('hidden');
 
+  // Update progress line width
+  const progressLine = document.getElementById('wizardProgressLine');
+  if (progressLine) {
+    const widthPercent = ((stepNumber - 1) / 3) * 100;
+    progressLine.style.width = widthPercent + '%';
+  }
+
+  // Update each ring's state
   progressSteps.forEach(p => {
     const pStep = parseInt(p.dataset.step);
-    if (pStep <= stepNumber) {
-      p.classList.add('bg-navy', 'text-white');
-      p.classList.remove('bg-white', 'text-slate-400');
+    const ringText = p.querySelector('.ring-text');
+    const ringLabel = p.querySelector('.ring-label');
+
+    // Remove all state classes first
+    p.classList.remove(
+      'border-[#84CC16]', 'bg-[#ecfccb]', 'bg-white', 'bg-[#f0f4f8]', 'text-navy',
+      'border-slate-300', 'text-slate-400',
+      'backdrop-blur-sm', 'ring-4', 'ring-[#84CC16]/25', 'scale-105',
+      'font-extrabold', 'font-bold'
+    );
+
+    if (pStep < stepNumber) {
+      // COMPLETED: opaque soft lime background (#ecfccb) with lime border, dark green check icon
+      p.classList.add('border-[#84CC16]', 'bg-[#ecfccb]', 'text-navy');
+      p.style.cursor = 'pointer';
+      if (ringText) ringText.innerHTML = '✓';
+      if (ringLabel) {
+        ringLabel.classList.remove('text-slate-400');
+        ringLabel.classList.add('text-navy', 'font-bold');
+      }
+      p.setAttribute('aria-selected', 'false');
+    } else if (pStep === stepNumber) {
+      // CURRENT ACTIVE: opaque white background with lime border, subtle outer ring glow
+      p.classList.add('border-[#84CC16]', 'bg-white', 'text-navy', 'ring-4', 'ring-[#84CC16]/25', 'scale-105');
+      p.style.cursor = 'default';
+      if (ringText) ringText.innerHTML = pStep.toString().padStart(2, '0');
+      if (ringLabel) {
+        ringLabel.classList.remove('text-slate-400');
+        ringLabel.classList.add('text-navy', 'font-extrabold');
+      }
+      p.setAttribute('aria-selected', 'true');
     } else {
-      p.classList.remove('bg-navy', 'text-white');
-      p.classList.add('bg-white', 'text-slate-400');
+      // UPCOMING: opaque page background (#f0f4f8) with slate border so grey line never cuts through numbers
+      p.classList.add('border-slate-300', 'bg-[#f0f4f8]', 'text-slate-400');
+      p.style.cursor = 'default';
+      if (ringText) ringText.innerHTML = pStep.toString().padStart(2, '0');
+      if (ringLabel) {
+        ringLabel.classList.remove('text-navy', 'font-bold', 'font-extrabold');
+        ringLabel.classList.add('text-slate-400');
+      }
+      p.setAttribute('aria-selected', 'false');
     }
   });
 
+  // Update step counter
   const stepCounter = document.getElementById('stepCounter');
   if (stepCounter) stepCounter.innerText = `Step ${stepNumber} of 4`;
+
+  // Scroll to top of wizard on step change (optional, smooth)
+  const orderSection = document.getElementById('order');
+  if (orderSection) {
+    orderSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 };
+
+// Add click handlers for completed rings to jump back
+progressSteps.forEach(p => {
+  p.addEventListener('click', () => {
+    const pStep = parseInt(p.dataset.step);
+    // Only allow clicking completed steps (pStep < maxReachedStep)
+    if (pStep < maxReachedStep) {
+      window.goToStep(pStep);
+    }
+  });
+});
 
 if (toStep2Btn) toStep2Btn.addEventListener('click', () => goToStep(2));
 
@@ -814,7 +1145,7 @@ if (orderForm) {
         orderForm.classList.add('hidden');
 
         // Show confirmation view with Order ID, Copy button, and Split Payment summary
-        showOrderConfirmation(data.order_id, calculatedOrder, document.getElementById('customerName').value);
+        showOrderConfirmation(data.order_id, calculatedOrder, document.getElementById('customerName').value, data.message);
       } else {
         throw new Error(data.detail || 'Failed to submit order');
       }
@@ -909,21 +1240,29 @@ if (trackOrderBtn) {
 }
 
 function renderProgressStep(stepNum, stepName, isActive = false, isCompleted = false) {
-  const bgClass = isCompleted
-    ? 'bg-gold text-navy'
-    : isActive
-    ? 'bg-royalBlue text-white'
-    : 'bg-white text-slate-400';
-  const textClass = isCompleted
-    ? 'text-navy'
-    : isActive
-    ? 'text-white'
-    : 'text-slate-400';
-  return `<div class="flex flex-col items-center gap-1 rounded-full py-1.5 ${bgClass} text-[10px] font-bold ${textClass}">
-            <span class="w-2 h-2 rounded-full bg-navy ${isCompleted ? 'bg-gold' : ''}"></span>
-            <span class="text-xs">${stepNum}</span>
-            <p class="text-[8px]">${stepName}</p>
-          </div>`;
+  if (isCompleted) {
+    return `<div class="flex flex-col items-center gap-1.5">
+      <div class="relative w-10 h-10 rounded-full bg-emerald-500 text-white flex items-center justify-center font-bold text-sm shadow-sm">
+        <i data-lucide="check" class="h-5 w-5"></i>
+      </div>
+      <span class="text-xs font-semibold text-slate-700 text-center whitespace-nowrap">${stepName}</span>
+    </div>`;
+  }
+  if (isActive) {
+    return `<div class="flex flex-col items-center gap-1.5">
+      <div class="relative w-10 h-10 rounded-full bg-royalBlue text-white flex items-center justify-center font-bold text-sm ring-4 ring-blue-200 shadow-sm">
+        <span class="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-emerald-400 animate-ping"></span>
+        <span class="text-lg">${stepNum}</span>
+      </div>
+      <span class="text-xs font-extrabold text-royalBlue text-center whitespace-nowrap">${stepName}</span>
+    </div>`;
+  }
+  return `<div class="flex flex-col items-center gap-1.5">
+    <div class="w-10 h-10 rounded-full border-2 border-slate-300 bg-white flex items-center justify-center font-bold text-slate-400">
+      <span class="text-sm">${stepNum}</span>
+    </div>
+    <span class="text-xs font-medium text-slate-400 text-center whitespace-nowrap">${stepName}</span>
+  </div>`;
 }
 
 function renderOrderCard(container, order) {
@@ -931,33 +1270,48 @@ function renderOrderCard(container, order) {
   const completedSteps = statusIndex >= 0 ? statusIndex + 1 : 0;
   const isLastStep = statusIndex === 5;
 
-  const statusBadge = String(order.status_code || 'PENDING/VERIFICATION').replace(/\//g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  const statusLabel = String(order.status_code || 'PENDING/VERIFICATION').replace(/\//g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 
   const steps = [
-    '1. Received',
-    '2. Confirmed',
-    '3. Printing & Binding',
-    '4. Out for Delivery',
-    '5. Delivered'
+    { name: 'Received', short: 'Received' },
+    { name: 'Confirmed', short: 'Confirmed' },
+    { name: 'Printing & Binding', short: 'Printing' },
+    { name: 'Out for Delivery', short: 'Delivery' },
+    { name: 'Delivered', short: 'Delivered' }
   ];
 
   const progressHtml = steps.map((step, idx) => {
     const isActive = idx === statusIndex;
     const isCompleted = idx < completedSteps;
-    return renderProgressStep(idx + 1, step, isActive, isCompleted);
+    return renderProgressStep(idx + 1, step.short, isActive, isCompleted);
   }).join('');
 
   const details = order.details || {};
   const paymentMethod = order.payment_method || order.payment_app || 'N/A';
 
+  // Fix Print Type display
+  const colorType = details.color_type || details.print_type || 'bw';
+  const printSide = details.print_side || 'single';
+  const printMode = colorType === 'color' ? 'Color' : 'Black & White';
+  const sideMode = printSide === 'double' ? 'Double-sided' : 'Single-sided';
+  const printTypeDisplay = `${printMode} · ${sideMode}`;
+
+  // Fix Delivery Label
+  const deliveryMethod = order.delivery_method || order.delivery_option || 'dhaka';
+  const deliveryLabel = deliveryMethod === 'pickup' ? 'Pickup from Nilkhet (Free)'
+    : deliveryMethod === 'dhaka' ? 'Inside Dhaka (৳69 COD)'
+    : deliveryMethod === 'outside_dhaka' ? 'Outside Dhaka (৳149 COD)'
+    : deliveryMethod;
+
   const card = document.createElement('div');
   card.className = 'rounded-2xl border border-slate-200 bg-white p-6 shadow-sm';
   card.innerHTML = `
     <div class="mb-6">
-      <div class="flex items-center gap-3 mb-3">
+      <div class="flex items-center justify-between gap-3 mb-3 flex-wrap">
         <span class="inline-flex items-center gap-2 rounded-full bg-navy p-1.5 text-xs font-bold text-white">
           <i data-lucide="truck" class="h-3 w-3"></i> ${order.order_id}
         </span>
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-royalBlue/10 px-3 py-1 text-xs font-extrabold text-royalBlue whitespace-nowrap">${statusLabel}</span>
         <button type="button" class="copy-order-id inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-navy hover:bg-slate-50 transition" data-order-id="${order.order_id}">
           <i data-lucide="copy" class="h-3 w-3"></i> Copy
         </button>
@@ -971,11 +1325,10 @@ function renderOrderCard(container, order) {
       <div class="grid grid-cols-2 gap-4 text-sm text-slate-600">
         <div><strong>Customer:</strong> ${order.customer_name || 'N/A'}</div>
         <div><strong>Phone:</strong> ${order.phone || 'N/A'}</div>
-        <div><strong>Print Type:</strong> ${details.print_type || 'N/A'}</div>
+        <div><strong>Print Type:</strong> ${printTypeDisplay}</div>
         <div><strong>Pages:</strong> ${order.page_count || 'N/A'} × ${details.copies || 1}</div>
-        <div><strong>Sides:</strong> ${details.print_side === 'double' ? 'Both sides' : 'Single-sided'}</div>
         <div><strong>Binding:</strong> ${details.binding || 'pinning'}</div>
-        <div><strong>Delivery:</strong> ${order.delivery_method || 'dhaka'} (${order.delivery_method === 'outside_dhaka' ? 'Outside Dhaka (৳149 COD)' : 'Inside Dhaka (৳69 COD)'})</div>
+        <div><strong>Delivery:</strong> ${deliveryLabel}</div>
         <div><strong>Payment:</strong> ${paymentMethod.toUpperCase()}</div>
         <div>${order.trx_id ? `<strong>TrxID:</strong> ${order.trx_id}` : ''}</div>
         <div><strong>Total:</strong> ৳ ${Number(order.total_amount || order.amount || 0).toFixed(2)}</div>
@@ -984,9 +1337,18 @@ function renderOrderCard(container, order) {
     </div>
 
     <div class="mb-6">
-      <h3 class="text-lg font-extrabold text-navy mb-3">Order Progress</h3>
-      <div class="space-y-1">${progressHtml}</div>
-      ${isLastStep ? `<p class="mt-2 text-xs text-green-600 font-semibold">Order has been delivered</p>` : ''}
+      <h3 class="text-lg font-extrabold text-navy mb-4">Order Progress</h3>
+      <div class="relative">
+        <!-- Connecting track bar -->
+        <div class="absolute top-5 left-5 right-5 h-1 bg-slate-200 rounded-full overflow-hidden" aria-hidden="true">
+          <div class="h-full bg-emerald-500 transition-all duration-500" style="width: ${(statusIndex / 4) * 100}%"></div>
+        </div>
+        <!-- Step nodes -->
+        <div class="relative grid grid-cols-5 gap-0 md:gap-x-2 ${statusIndex > 0 ? '' : ''}" style="min-width: 0;">
+          ${progressHtml}
+        </div>
+      </div>
+      ${isLastStep ? `<p class="mt-3 text-center text-sm text-emerald-600 font-semibold">Order has been delivered</p>` : ''}
     </div>
 
     ${order.trx_id ? `
@@ -1028,6 +1390,11 @@ if (copyMerchantNumBtn) {
   copyMerchantNumBtn.addEventListener('click', copyMerchantNumber);
 }
 
+const downloadQrBtn = document.getElementById('downloadQrBtn');
+if (downloadQrBtn) {
+  downloadQrBtn.addEventListener('click', downloadQrCode);
+}
+
 // Copy Payment Number Logic (legacy - kept for compatibility)
 const copyNumBtn = document.getElementById('copyNumBtn');
 if (copyNumBtn) {
@@ -1048,76 +1415,88 @@ if (copyNumBtn) {
 }
 
 // Order confirmation view
-function showOrderConfirmation(orderId, orderData, customerName) {
-  // Populate order display ID
+function showOrderConfirmation(orderId, orderData, customerName, serverMessage) {
+  // Unhide receipt sections and scroll to them
+  const receipt = document.getElementById('receipt');
+  if (receipt) receipt.classList.remove('hidden');
+  const receiptSection = document.getElementById('receiptSection');
+  if (receiptSection) receiptSection.classList.remove('hidden');
+  if (receipt) receipt.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  // Set confirmation message
+  const receiptMessage = document.getElementById('receiptMessage');
+  if (receiptMessage) {
+    receiptMessage.innerText = serverMessage || 'ধন্যবাদ! আপনার অর্ডারটি সফলভাবে সাবমিট হয়েছে।';
+  }
+
+  // Populate Order ID in both places
   const orderDisplayId = document.getElementById('orderDisplayId');
   if (orderDisplayId) orderDisplayId.innerText = orderId;
+  const receiptOrderId = document.getElementById('receiptOrderId');
+  if (receiptOrderId) receiptOrderId.innerText = orderId;
 
-  // Populate advance paid
-  const advancePaid = document.getElementById('orderAdvancePaid');
-  if (advancePaid) {
-    const advance = Number(orderData.advance_payable || (Number(orderData.print_cost) + Number(orderData.binding_cost)));
-    advancePaid.innerText = `৳ ${advance.toFixed(2)}`;
+  // Helper to format money
+  const fmt = (val) => `৳ ${Number(val || 0).toFixed(2)}`;
+
+  // Build full Live Bill / Invoice Breakdown for #receiptLiveBill
+  const files = (orderData.files && Array.isArray(orderData.files) && orderData.files.length > 0)
+    ? orderData.files
+    : (window.uploadedFiles || []).map(f => ({ file_name: f.name, page_count: f.page_count }));
+
+  const filesHtml = files.map(f => {
+    const name = String(f.file_name || '').replace(/[&<>"']/g, s => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[s]));
+    const pages = f.page_count !== undefined ? f.page_count : '?';
+    return `<div class="flex items-center gap-2 text-sm"><span class="text-slate-400">•</span><span class="text-slate-700 font-medium">${name}</span><span class="text-slate-400">(${pages} pages)</span></div>`;
+  }).join('');
+
+  const printMode = orderData.color_type === 'color' ? 'Color' : 'Black & White';
+  const printSide = orderData.print_side === 'double' ? 'Double-sided' : 'Single-sided';
+  const bindingLabel = document.getElementById('binding')?.selectedOptions[0]?.textContent || orderData.binding || '-';
+  const deliveryLabel = orderData.delivery_option === 'dhaka' ? 'Inside Dhaka (৳69 COD)'
+    : orderData.delivery_option === 'outside_dhaka' ? 'Outside Dhaka (৳149 COD)'
+    : 'Pickup';
+  const paymentAppLabel = (orderData.payment_app || '-').toUpperCase();
+  const trxIdLabel = orderData.trx_id || '-';
+  const advance = Number(orderData.advance_payable || (Number(orderData.print_cost) + Number(orderData.binding_cost)));
+  const deliveryCost = Number(orderData.delivery_cost || 0);
+  const grandTotal = Number(orderData.grand_total || 0);
+
+  const liveBillContainer = document.getElementById('receiptLiveBill');
+  if (liveBillContainer) {
+    liveBillContainer.innerHTML = `
+      <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h3 class="mb-4 text-lg font-extrabold text-navy flex items-center gap-2"><i data-lucide="receipt" class="h-5 w-5 text-royalBlue"></i> Full Invoice Breakdown</h3>
+        <div class="space-y-3 text-sm">
+          <div class="flex justify-between gap-4"><span class="text-slate-600">Uploaded Files</span><strong class="text-navy">${files.length}</strong></div>
+          <div class="ml-4 space-y-1">${filesHtml}</div>
+          <div class="flex justify-between gap-4 border-t border-slate-100 pt-2"><span class="text-slate-600">Total Pages</span><strong class="text-navy">${orderData.page_count || 0} pages</strong></div>
+          <div class="flex justify-between gap-4"><span class="text-slate-600">Copies</span><strong class="text-navy">${orderData.copies || 1}</strong></div>
+          <div class="flex justify-between gap-4"><span class="text-slate-600">Paper Size</span><strong class="text-navy">${orderData.paper_size || 'A4'}</strong></div>
+          <div class="flex justify-between gap-4"><span class="text-slate-600">Paper Weight</span><strong class="text-navy">${orderData.gsm || '80'} GSM</strong></div>
+          <div class="flex justify-between gap-4"><span class="text-slate-600">Print Mode</span><strong class="text-navy">${printMode}</strong></div>
+          <div class="flex justify-between gap-4"><span class="text-slate-600">Print Side</span><strong class="text-navy">${printSide}</strong></div>
+          <div class="flex justify-between gap-4"><span class="text-slate-600">Binding</span><strong class="text-navy">${bindingLabel}</strong></div>
+          <div class="flex justify-between gap-4"><span class="text-slate-600">Delivery</span><strong class="text-navy">${deliveryLabel}</strong></div>
+          <div class="flex justify-between gap-4 text-base text-navy font-bold border-t border-slate-200 pt-3"><span>Advance Paid (Print + Binding)</span><strong>${fmt(advance)}</strong></div>
+          <div class="flex justify-between gap-4 text-sm text-slate-600"><span>COD Delivery Charge (Pay on Delivery)</span><strong>${fmt(deliveryCost)}</strong></div>
+          <div class="flex justify-between gap-4 text-lg text-gold font-black border-t border-slate-200 pt-2"><span>Grand Total</span><strong>${fmt(grandTotal)}</strong></div>
+        </div>
+      </div>`;
   }
 
-  // Populate COD delivery charge
-  const codCharge = document.getElementById('orderCODCharge');
-  if (codCharge) {
-    const deliveryOption = document.getElementById('deliveryOption')?.value || 'dhaka';
-    const deliveryCost = deliveryOption === 'outside_dhaka' ? 149 : deliveryOption === 'dhaka' ? 69 : 0;
-    codCharge.innerText = `৳ ${deliveryCost.toFixed(2)}`;
-  }
-
-  // Hide the old receipt section (keep '#receipt' hidden by default, '#receiptSection' shows confirmation)
-  const oldReceipt = document.getElementById('receipt');
-  if (oldReceipt) {
-    oldReceipt.classList.add('hidden');
-  }
-
-  // Remove "Scan placeholder for order status" text if present
-  const scanPlaceholder = document.querySelector('.scan-placeholder');
-  if (scanPlaceholder) {
-    scanPlaceholder.remove();
-  }
-
-  // COMPLETELY REMOVE "Place Another Order" button from this screen
-  const placeAnotherOrder = document.getElementById('placeAnotherOrder');
-  if (placeAnotherOrder) {
-    placeAnotherOrder.remove();
-  }
-
-  // Ensure only the primary Track My Order button is visible; hide any other navigation
-  const trackBtn = document.getElementById('trackOrderBtn');
-  if (trackBtn) {
-    trackBtn.classList.remove('hidden');
-    // Remove any "Place Another Order" text or buttons that might appear
-    const placeAnotherBtn = document.querySelector('#placeAnotherOrder');
-    if (placeAnotherBtn) placeAnotherBtn.remove();
-  }
-
-  // Populate Split Payment summary
+  // Populate Split Payment summary cards
   const advancePaidEl = document.getElementById('orderAdvancePaid');
-  if (advancePaidEl) {
-    const advance = Number(orderData.advance_payable || (Number(orderData.print_cost) + Number(orderData.binding_cost)));
-    advancePaidEl.innerText = `৳ ${advance.toFixed(2)}`;
-  }
+  if (advancePaidEl) advancePaidEl.innerText = fmt(advance);
 
   const codChargeEl = document.getElementById('orderCODCharge');
-  if (codChargeEl) {
-    const deliveryOption = document.getElementById('deliveryOption')?.value || 'dhaka';
-    const deliveryCost = deliveryOption === 'outside_dhaka' ? 149 : deliveryOption === 'dhaka' ? 69 : 0;
-    codChargeEl.innerText = `৳ ${deliveryCost.toFixed(2)}`;
-  }
+  if (codChargeEl) codChargeEl.innerText = fmt(deliveryCost);
 
-  // Populate payment app and TrxID in the confirmation area
-  const paymentAppEl = document.getElementById('orderPaymentApp');
-  if (paymentAppEl && orderData.payment_app) {
-    paymentAppEl.innerText = orderData.payment_app;
-  }
+  // Payment App & TrxID DOM elements removed from on-screen receipt; values still passed to populatePrintableReceipt() for thermal slip.
 
-  const trxIdEl = document.getElementById('orderTrxId');
-  if (trxIdEl) {
-    trxIdEl.innerText = orderData.trx_id || 'Cash on delivery';
-  }
+  // Populate printable receipt immediately
+  populatePrintableReceipt(orderId, orderData, customerName);
+
+  // Re-initialize Lucide icons
+  if (window.lucide) lucide.createIcons();
 }
 

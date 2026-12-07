@@ -66,7 +66,7 @@ PRINT_RATES = {
     "A4": {
         65: {"bw_single": 1.20, "bw_double": 1.40, "color_single": 1.50, "color_double": 1.70},
         70: {"bw_single": 1.30, "bw_double": 1.50, "color_single": 1.60, "color_double": 1.80},
-        80: {"bw_single": 1.40, "bw_double": 1.60, "color_single": 1.80, "color_double": 2.00},
+        80: {"bw_single": 1.50, "bw_double": 1.70, "color_single": 1.80, "color_double": 2.00},
         100: {"bw_single": 1.50, "bw_double": 1.80, "color_single": 2.00, "color_double": 2.20},
     },
     "Legal": {
@@ -231,6 +231,38 @@ def enforce_rate_limit(client_ip: str, store: dict, lock: threading.Lock, limit:
         store[client_ip] = recent
 
 
+@app.post("/api/count-pages")
+async def count_pages_endpoint(
+    request: Request,
+    files: Annotated[List[UploadFile], File(...)],
+):
+    """Fast endpoint to count PDF pages using PyMuPDF. Returns page counts per file."""
+    if not files:
+        raise HTTPException(status_code=400, detail="কমপক্ষে একটি PDF ফাইল আপলোড করুন।")
+    validate_upload_batch(files)
+
+    file_results = []
+    total_pages = 0
+
+    for uploaded_file in files:
+        try:
+            contents = await uploaded_file.read()
+            page_count = count_pdf_pages(contents)
+            total_pages += page_count
+            file_results.append({
+                "file_name": os.path.basename(uploaded_file.filename or "unknown.pdf"),
+                "page_count": page_count,
+            })
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=f"ফাইল {uploaded_file.filename} পড়তে ব্যর্থ: {str(e)}")
+
+    return {
+        "status": "success",
+        "files": file_results,
+        "total_pages": total_pages,
+    }
+
+
 @app.post("/api/calculate")
 async def calculate_price(
     request: Request,
@@ -366,8 +398,16 @@ async def process_checkout(
 
     customer_phone, trx_id = validate_customer_fields(customer_phone, trx_id, payment_app)
 
-    if not PHONE_PATTERN.fullmatch(payment_mobile):
-        raise HTTPException(status_code=400, detail="পেমেন্ট মোবাইল নম্বরটি সঠিক নয়।")
+    # Validate payment_mobile based on payment_app
+    if payment_app == "bank_app":
+        # For bank app, payment_mobile is actually bank name
+        if not payment_mobile or len(payment_mobile) < 2 or len(payment_mobile) > 64:
+            raise HTTPException(status_code=400, detail="ব্যাংক নামটি সঠিক নয়। ন্যূনতম ২ ও সর্বোচ্চ ৬৪ অক্ষর দিন।")
+    else:
+        # For MFS apps, validate as phone number
+        normalized_payment_mobile = re.sub(r"[\s-]", "", payment_mobile)
+        if not PHONE_PATTERN.fullmatch(normalized_payment_mobile):
+            raise HTTPException(status_code=400, detail="পেমেন্ট মোবাইল নম্বরটি সঠিক নয়।")
 
     session_data = temp_file_store[session_id]
     expected_amount = float(session_data["details"]["grand_total"])

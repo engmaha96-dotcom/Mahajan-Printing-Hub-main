@@ -153,6 +153,26 @@
         color: #000 !important;
       }
     }
+
+    .reveal-float {
+      opacity: 0;
+      transform: translateY(22px) scale(0.985);
+      transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: opacity, transform;
+    }
+    .reveal-float.is-visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    .smart-hover-float {
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .smart-hover-float:hover {
+      transform: translateY(-4px);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .reveal-float { opacity: 1; transform: none; transition: none; }
+    }
   </style>
 </head>
 <body>
@@ -189,7 +209,7 @@
           <line x1="8.5" y1="16.5" x2="15.5" y2="16.5" stroke="#0B192C" stroke-width="1.4" stroke-linecap="round"/>
           <line x1="8.5" y1="19" x2="13.5" y2="19" stroke="#0B192C" stroke-width="1.4" stroke-linecap="round"/>
         </svg>
-        <img src="/images/mahajan_header_logo.png?v=9" alt="Mahajan IT Printing Hub" style="height: 40px; width: auto; background: transparent;">
+        <img src="/images/mahajan_header_logo.png?v=7" alt="Mahajan IT Printing Hub" style="height: 40px; width: auto; background: transparent;">
       </a>
       
       <div class="hidden items-center gap-8 text-sm font-semibold text-slate-200 md:flex">
@@ -384,10 +404,17 @@
 
             <label class="mt-6 block"><span class="mb-3 block text-sm font-extrabold text-navy">Binding</span>
               <select id="binding" class="field">
-                <option value="pinning" selected>Pinning · ৳0</option>
-                <option value="spiral">Spiral Binding (1-100p: ৳70 | 101-200p: ৳100 | 201-500p+: ৳180)</option>
-                <option value="hardcover">Hard Cover · ৳150</option>
-                <option value="pvc">PVC Sheet · ৳25</option>
+                <optgroup label="Standard Finishing">
+                  <option value="pinning" selected>Pinning · ৳0</option>
+                  <option value="paper_sheet">Paper Sheet · ৳25</option>
+                  <option value="pvc">PVC Sheet · ৳30</option>
+                  <option value="hardcover">Hard Cover · ৳150</option>
+                </optgroup>
+                <optgroup label="Spiral Binding (By Page Count)">
+                  <option value="spiral_100">Spiral Binding (1–100 Pages) · ৳70</option>
+                  <option value="spiral_200">Spiral Binding (101–200 Pages) · ৳100</option>
+                  <option value="spiral_500">Spiral Binding (201–500+ Pages · Thick Ring) · ৳180</option>
+                </optgroup>
               </select>
             </label>
 
@@ -409,7 +436,7 @@
           <div class="step-panel hidden rounded-[24px] border border-slate-200 bg-white p-6 shadow-lift sm:p-8" data-panel="3">
             <div class="mb-6"><h3 class="text-2xl font-extrabold tracking-tight text-navy">Where should it go?</h3><p class="mt-1 text-sm leading-6 text-slate-500">Our team will use these details to prepare your delivery.</p></div>
             <div class="grid gap-5 sm:grid-cols-2">
-              <label><span class="mb-2 block text-sm font-extrabold text-navy">Your name *</span><input id="customerName" class="field" placeholder="e.g. Maha Alam" required></label>
+              <label><span class="mb-2 block text-sm font-extrabold text-navy">Your name *</span><input id="customerName" class="field" placeholder="Type your name" required></label>
               <label><span class="mb-2 block text-sm font-extrabold text-navy">Phone number *</span><input id="customerPhone" class="field" type="tel" placeholder="01XXXXXXXXX" required></label>
               <label class="sm:col-span-2"><span class="mb-2 block text-sm font-extrabold text-navy">Detailed address *</span><textarea id="address" class="field min-h-24 resize-y" placeholder="House, road, building, landmark..." required></textarea></label>
               <label><span class="mb-2 block text-sm font-extrabold text-navy">Area / Thana</span><input id="area" class="field" placeholder="e.g. Dhanmondi"></label>
@@ -419,7 +446,7 @@
             
             <div class="mt-8 flex flex-col-reverse justify-between gap-3 sm:flex-row">
               <button type="button" class="back-btn inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 px-5 font-extrabold text-navy hover:bg-paper"><i data-lucide="arrow-left" class="h-4 w-4"></i> Back</button>
-              <button type="button" class="next-btn inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#65a30d] to-[#84CC16] text-white font-extrabold px-5 shadow-[0_8px_20px_rgba(101,163,13,0.28)] hover:from-[#4d7c0f] hover:to-[#65a30d] hover:-translate-y-0.5 transition-all">Review &amp; pay <i data-lucide="arrow-right" class="h-4 w-4"></i></button>
+              <button id="toStep4" type="button" disabled class="next-btn inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-slate-300 text-slate-500 font-extrabold px-5 cursor-not-allowed">Review &amp; pay <i data-lucide="arrow-right" class="h-4 w-4"></i></button>
             </div>
           </div>
 
@@ -687,11 +714,12 @@
                 </thead>
                 <tbody class="divide-y divide-slate-200 font-medium">
                   <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">Pinning</td><td class="px-6 py-3.5">Any page count</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 0</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">Paper Sheet</td><td class="px-6 py-3.5">Any page count</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 25</td></tr>
                   <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">Spiral Binding</td><td class="px-6 py-3.5">1 – 100 Pages</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 70</td></tr>
                   <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">Spiral Binding</td><td class="px-6 py-3.5">101 – 200 Pages</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 100</td></tr>
                   <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">Spiral Binding</td><td class="px-6 py-3.5">201 – 500+ Pages (Thick Ring)</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 180</td></tr>
                   <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">Hard Cover</td><td class="px-6 py-3.5">Any page count</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 150</td></tr>
-                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">PVC Sheet</td><td class="px-6 py-3.5">Any page count</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 25</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">PVC Sheet</td><td class="px-6 py-3.5">Any page count</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 30</td></tr>
                 </tbody>
               </table>
             </div>
@@ -748,7 +776,7 @@
       <div>
         <h2 class="text-sm font-extrabold uppercase tracking-[.08em] text-white">LOCATION MAP</h2>
         <div class="mt-5 overflow-hidden rounded-xl border border-white/10 bg-navy">
-          <iframe title="Mahajan IT Printing Hub location map" src="https://www.google.com/maps?q=Nilkhet+New+Market+Commercial+Building,+Dhaka&output=embed" class="h-36 w-full opacity-90 grayscale-[0.2]" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+          <iframe title="Mahajan IT Printing Hub location map" src="https://www.google.com/maps?q=Nilkhet+New+Market+Commercial+Building,+Dhaka&output=embed" class="h-36 w-full opacity-90 grayscale-[0.2]" loading="lazy" referrerpolicy="no-referrer-when-downgrade" tabindex="-1"></iframe>
         </div>
       </div>
     </div>
@@ -756,7 +784,7 @@
     <div class="mx-auto mt-12 max-w-7xl border-t border-white/10 pt-6 text-center text-xs text-slate-400">© 2026 Mahajan IT Printing Hub. A sister concern of Mahajan IT Consultancy & Logistics. All rights reserved. </div>
   </footer>
 
-  <script src="app.js?v=45.0"></script>
+  <script src="app.js?v=55.0"></script>
 <script>
   // Initialize Lucide icons on load
   if (window.lucide) lucide.createIcons();

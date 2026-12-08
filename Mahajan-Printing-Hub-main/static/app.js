@@ -4,6 +4,87 @@ if (window.pdfjsLib) {
   pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 }
 
+// ---- Scroll restoration & top-home init ----
+if ('scrollRestoration' in history) {
+  history.scrollRestoration = 'manual';
+}
+window.addEventListener('load', () => {
+  if (!window.location.hash || window.location.hash === '#home') {
+    window.scrollTo(0, 0);
+    setTimeout(() => window.scrollTo(0, 0), 60);
+  }
+});
+
+// ---- Smart floating scroll-reveal animations ----
+function initScrollAnimations() {
+  // Select key content elements for reveal
+  const revealTargets = [
+    // Hero section
+    { el: document.querySelector('header h1'), delay: 0 },
+    { el: document.querySelector('header p.text-slate-300'), delay: 80 },
+    { el: document.querySelector('#startUpload'), delay: 160 },
+    { el: document.querySelector('header a[href="#pricing"]'), delay: 240 },
+    // Hero feature badges (3 items)
+    ...Array.from(document.querySelectorAll('header .grid-cols-3 > span')).map((el, i) => ({ el, delay: 80 * i })),
+    // Section headings
+    { el: document.querySelector('#order > div:first-child'), delay: 0 },
+    { el: document.querySelector('#track h2'), delay: 80 },
+    { el: document.querySelector('#track p'), delay: 160 },
+    // Order cards
+    { el: document.querySelector('.step-panel[data-panel="1"]'), delay: 0 },
+    { el: document.querySelector('aside > section:first-child'), delay: 80 },
+    { el: document.querySelector('aside > section:last-child'), delay: 160 },
+    // Track form
+    { el: document.querySelector('#trackForm'), delay: 0 },
+    // Footer columns
+    ...Array.from(document.querySelectorAll('footer > div > div')).map((el, i) => ({ el, delay: 80 * i })),
+  ];
+
+  revealTargets.forEach(({ el, delay }) => {
+    if (!el) return;
+    el.classList.add('reveal-float');
+    if (delay > 0) el.style.transitionDelay = `${delay}ms`;
+    // Add hover float to cards and primary CTAs
+    if (el.closest('.step-panel') || el.closest('aside > section') || el.id === 'startUpload' || el.tagName === 'A') {
+      el.classList.add('smart-hover-float');
+    }
+  });
+
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('is-visible');
+        // Clear transform once reveal finishes so sticky/fixed children are never affected
+        setTimeout(() => {
+          entry.target.style.transform = '';
+        }, 700);
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.1, rootMargin: '0px 0px -25px 0px' });
+
+  revealTargets.forEach(({ el }) => {
+    if (el) observer.observe(el);
+  });
+
+  // Safety fallback: ensure above-fold / already-passed elements become visible
+  setTimeout(() => {
+    revealTargets.forEach(({ el }) => {
+      if (el && !el.classList.contains('is-visible')) {
+        el.classList.add('is-visible');
+        el.style.transform = '';
+      }
+    });
+  }, 1200);
+}
+
+// Run on DOM ready
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initScrollAnimations);
+} else {
+  initScrollAnimations();
+}
+
 const MAX_FILES = 10;
 const MAX_TOTAL_FILE_BYTES = 200 * 1024 * 1024;
 
@@ -42,7 +123,7 @@ function calculatePrintCost(paperSize, gsm, colorType, printSide, pages, copies)
   return ratePerPage * totalPages;
 }
 
-const DUPLICATE_FILE_MESSAGE = 'একই nome একাধিক ফাইল আপলোড করা যাবে না।';
+const DUPLICATE_FILE_MESSAGE = 'একই নামে একাধিক ফাইল আপলোড করা যাবে না।';
 const FILE_LIMIT_MESSAGE = 'একসাথে ১০টার বেশি ফাইল ও ২০০ এমবির বেশি ফাইল আপলোড করা যাবে না।';
 let uploadedFiles = [];
 let calculatedOrder = null;
@@ -112,16 +193,16 @@ async function getPdfPageCount(file) {
       text += new TextDecoder('latin1', { fatal: false }).decode(uint8.subarray(offset, end));
     }
 
-    // First: look for /Count inside /Type /Pages objects (bounded to prevent backtracking)
+    // First: look for /Count inside /Type /Pages objects
     let maxRootCount = 0;
     {
-      const rootPagesPattern = /\/Type\s*\/Pages[^>]{0,300}\/Count\s+(\d+)/g;
+      const rootPagesPattern = /\/Type\s*\/Pages[^>]*\/Count\s+(\d+)/g;
       let match;
       while ((match = rootPagesPattern.exec(text)) !== null) {
         const count = Number(match[1]);
         if (count > maxRootCount) maxRootCount = count;
       }
-      const reversePattern = /\/Count\s+(\d+)[^>]{0,300}\/Type\s*\/Pages\b/g;
+      const reversePattern = /\/Count\s+(\d+)[^>]*\/Type\s*\/Pages\b/g;
       while ((match = reversePattern.exec(text)) !== null) {
         const count = Number(match[1]);
         if (count > maxRootCount) maxRootCount = count;
@@ -224,11 +305,23 @@ async function handleFiles(files) {
       if (countResponse.ok) {
         const countData = await countResponse.json();
         if (countData.files && Array.isArray(countData.files)) {
-          countData.files.forEach((serverFile, i) => {
+          for (let i = 0; i < countData.files.length; i++) {
+            const serverFile = countData.files[i];
             if (nowAdded[i]) {
-              nowAdded[i].page_count = Number(serverFile.page_count) || 1;
+              const serverCount = Number(serverFile.page_count) || 1;
+              // If server returns 1 for a PDF > 30KB, verify client-side and take max
+              if (serverCount === 1 && nowAdded[i].size > 30 * 1024) {
+                try {
+                  const clientCount = await getPdfPageCount(nowAdded[i]);
+                  nowAdded[i].page_count = Math.max(serverCount, clientCount);
+                } catch (e) {
+                  nowAdded[i].page_count = serverCount;
+                }
+              } else {
+                nowAdded[i].page_count = serverCount;
+              }
             }
-          });
+          }
           pagesResolved = true;
         }
       }
@@ -343,8 +436,12 @@ function currentBindingCost(pageCount, details) {
   const totalSheets = printSide === 'double' ? Math.ceil(pageCount / 2) * copies : pageCount * copies;
 
   if (bindingVal === 'spiral') return spiralBindingCost(totalSheets);
+  if (bindingVal === 'spiral_100') return 70;
+  if (bindingVal === 'spiral_200') return 100;
+  if (bindingVal === 'spiral_500') return 180;
   if (bindingVal === 'hardcover') return 150;
-  if (bindingVal === 'pvc') return 25;
+  if (bindingVal === 'paper_sheet') return 25;
+  if (bindingVal === 'pvc') return 30;
   return 0;
 }
 
@@ -444,7 +541,7 @@ async function calculatePrice() {
   const allowedSizes = ['A4', 'Legal', 'A3'];
   const allowedColorTypes = ['bw', 'color'];
   const allowedSides = ['single', 'double'];
-  const allowedBindings = ['pinning', 'spiral', 'hardcover', 'pvc', 'none', 'staple'];
+  const allowedBindings = ['pinning', 'paper_sheet', 'pvc', 'hardcover', 'spiral', 'spiral_100', 'spiral_200', 'spiral_500', 'none', 'staple'];
   const allowedDelivery = ['pickup', 'dhaka', 'outside_dhaka'];
 
   if (!allowedSizes.includes(paperSize)) paperSize = 'A4';
@@ -521,15 +618,45 @@ async function calculatePrice() {
       if (data.files && Array.isArray(data.files)) {
         data.files.forEach((serverFile, i) => {
           if (uploadedFiles[i] && serverFile.page_count !== undefined) {
-            uploadedFiles[i].page_count = serverFile.page_count;
+            // Never overwrite a valid multi-page count (> 1) with 1 from server
+            const serverCount = Number(serverFile.page_count);
+            const clientCount = uploadedFiles[i].page_count || 1;
+            const verifiedCount = (serverCount > 1 || clientCount <= 1) ? serverCount : clientCount;
+            uploadedFiles[i].page_count = verifiedCount;
           }
         });
         renderFileList();
-        if (totalPageNum) totalPageNum.innerText = data.page_count;
+        // Recompute totalVerifiedPages from uploadedFiles (not data.page_count which might be 1)
+        const totalVerifiedPages = uploadedFiles.reduce((sum, f) => sum + (f.page_count || 1), 0);
+        if (totalPageNum) totalPageNum.innerText = totalVerifiedPages;
+        // If totalVerifiedPages differs from server total, recalc bill locally and sync costs
+        if (totalVerifiedPages !== Number(data.page_count)) {
+          updateBill(totalVerifiedPages); // without data - uses client-side calc
+          // Sync calculatedOrder costs to match verified pages
+          const paperSize = selectedValue('paper_size') || 'A4';
+          const gsm = document.getElementById('gsm')?.value || '80';
+          const colorType = selectedValue('color_type') || 'bw';
+          const printSide = selectedValue('print_side') || 'single';
+          const copies = parseInt(document.getElementById('copies')?.value) || 1;
+          const printCost = calculatePrintCost(paperSize, gsm, colorType, printSide, totalVerifiedPages, copies);
+          const bindingCost = currentBindingCost(totalVerifiedPages);
+          const deliveryCost = getDeliveryCost();
+          const advancePayable = printCost + bindingCost;
+          const grandTotal = advancePayable + deliveryCost;
+          calculatedOrder.print_cost = printCost;
+          calculatedOrder.binding_cost = bindingCost;
+          calculatedOrder.delivery_cost = deliveryCost;
+          calculatedOrder.advance_payable = advancePayable;
+          calculatedOrder.grand_total = grandTotal;
+          calculatedOrder.page_count = totalVerifiedPages;
+          calculatedOrder.total_sheets = printSide === 'double' ? Math.ceil(totalVerifiedPages / 2) * copies : totalVerifiedPages * copies;
+        }
       }
 
       // Update all bill elements with server-verified values
-      const effectivePages = (data.page_count !== undefined && Number(data.page_count) > 0) ? Number(data.page_count) : pageCount;
+      // Never overwrite a valid multi-page count (> 1) with 1 from server
+      const serverPageCount = data.page_count !== undefined ? Number(data.page_count) : pageCount;
+      const effectivePages = (serverPageCount > 1 || pageCount <= 1) ? serverPageCount : pageCount;
       updateBill(effectivePages, data);
       return calculatedOrder;
     } else {
@@ -556,13 +683,15 @@ async function calculatePrice() {
   }
 
   // Use server-verified page_count from calculatedOrder for final bill sync
-  const finalPageCount = (calculatedOrder.page_count !== undefined && Number(calculatedOrder.page_count) > 0) ? Number(calculatedOrder.page_count) : pageCount;
+  // Never overwrite a valid multi-page count (> 1) with 1 from server
+  const serverPageCount = calculatedOrder.page_count !== undefined ? Number(calculatedOrder.page_count) : pageCount;
+  const finalPageCount = (serverPageCount > 1 || pageCount <= 1) ? serverPageCount : pageCount;
   updateBill(finalPageCount, calculatedOrder);
   return calculatedOrder;
 }
 
 function selectedValue(name) {
-  return document.querySelector(`input[name="${name}"]:checked`).value;
+  return document.querySelector(`input[name="${name}"]:checked`)?.value;
 }
 
 function syncGsmOptions() {
@@ -883,10 +1012,10 @@ function populatePrintableReceipt(orderId, data, customer) {
   document.getElementById('printReceiptDelivery').innerText = deliveryLabel;
 
   // Print Specifications
-  const paperSize = document.getElementById('paper_size')?.value || data.paper_size || 'A4';
+  const paperSize = selectedValue('paper_size') || data.paper_size || 'A4';
   const gsm = document.getElementById('gsm')?.value || data.gsm || '80';
-  const colorType = document.getElementById('color_type')?.value || data.color_type || 'bw';
-  const printSide = document.getElementById('print_side')?.value || data.print_side || 'single';
+  const colorType = selectedValue('color_type') || data.color_type || 'bw';
+  const printSide = selectedValue('print_side') || data.print_side || 'single';
   const copies = document.getElementById('copies')?.value || data.copies || 1;
   const bindingLabel = document.getElementById('binding')?.selectedOptions[0]?.textContent || data.binding || '-';
   document.getElementById('printReceiptPaper').innerText = `${paperSize} · ${gsm} GSM`;
@@ -1045,6 +1174,75 @@ progressSteps.forEach(p => {
   });
 });
 
+// ---- Step 3 Validation ----
+function validateDeliveryStep() {
+  const nameEl = document.getElementById('customerName');
+  const phoneEl = document.getElementById('customerPhone');
+  const addressEl = document.getElementById('address');
+  const toStep4Btn = document.getElementById('toStep4');
+
+  if (!nameEl || !phoneEl || !addressEl || !toStep4Btn) return false;
+
+  const nameOk = nameEl.value.trim().length > 0;
+  const phoneDigits = phoneEl.value.replace(/[\s-]/g, '');
+  const phoneOk = /^01[3-9]\d{8}$/.test(phoneDigits);
+  const addressOk = addressEl.value.trim().length > 0;
+
+  const allValid = nameOk && phoneOk && addressOk;
+
+  if (allValid) {
+    toStep4Btn.disabled = false;
+    toStep4Btn.classList.remove('bg-slate-300', 'text-slate-500', 'cursor-not-allowed');
+    toStep4Btn.classList.add(
+      'bg-gradient-to-r',
+      'from-[#65a30d]',
+      'to-[#84CC16]',
+      'text-white',
+      'shadow-[0_8px_20px_rgba(101,163,13,0.28)]',
+      'hover:from-[#4d7c0f]',
+      'hover:to-[#65a30d]',
+      'hover:-translate-y-0.5',
+      'transition-all'
+    );
+  } else {
+    toStep4Btn.disabled = true;
+    toStep4Btn.classList.remove(
+      'bg-gradient-to-r',
+      'from-[#65a30d]',
+      'to-[#84CC16]',
+      'text-white',
+      'shadow-[0_8px_20px_rgba(101,163,13,0.28)]',
+      'hover:from-[#4d7c0f]',
+      'hover:to-[#65a30d]',
+      'hover:-translate-y-0.5',
+      'transition-all'
+    );
+    toStep4Btn.classList.add('bg-slate-300', 'text-slate-500', 'cursor-not-allowed');
+  }
+  return allValid;
+}
+
+// Attach real-time validation listeners
+['customerName', 'customerPhone', 'address'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) {
+    el.addEventListener('input', validateDeliveryStep);
+    el.addEventListener('change', validateDeliveryStep);
+  }
+});
+
+// Run once on load
+validateDeliveryStep();
+
+// Also re-validate when entering Step 3
+const originalGoToStep = window.goToStep;
+window.goToStep = (stepNumber) => {
+  if (stepNumber === 4 && !validateDeliveryStep()) {
+    return; // Block navigation to Step 4
+  }
+  return originalGoToStep(stepNumber);
+};
+
 if (toStep2Btn) toStep2Btn.addEventListener('click', () => goToStep(2));
 
 document.querySelectorAll('.next-btn').forEach(btn => {
@@ -1064,6 +1262,10 @@ document.querySelectorAll('.next-btn').forEach(btn => {
         }
         return;
       }
+    }
+    // Guard: prevent going to Step 4 if Step 3 invalid
+    if (currentPanel === '3' && !validateDeliveryStep()) {
+      return;
     }
     goToStep(parseInt(currentPanel) + 1);
   });

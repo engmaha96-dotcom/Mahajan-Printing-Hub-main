@@ -21,3 +21,8 @@ Only modify the exact file (`static/index.html` or `static/app.js`) and specific
 - **Layout**: Mobile-first, two-column above 1024px, navy workbench with paper surfaces
 - **Elevation**: Structural depth, navy primary plane, white surfaces with soft shadows
 - **Shapes**: 12px/18px/28px corner radii, blue-gray borders, teal focus rings
+### 4. Backend, Git Safety & Business Logic Lock
+- **No Unapproved Git Push:** NEVER run `git commit`, `git push`, or any remote repository commands unless explicitly instructed by the user. Keep all edits strictly local.
+- **Backend & API Lock:** Never rename or break existing FastAPI routes in `main.py` (`/api/calculate`, `/api/count-pages`, `/api/order`, `/api/admin/...`) or alter the `orders.json` / `uploaded_files/` structure unless explicitly asked.
+- **Cache Buster Rule:** Whenever `static/app.js` or CSS is modified, ALWAYS increment the version query string in `static/index.html` (e.g., `app.js?v=2` -> `app.js?v=3`).
+- **Split Payment & Calculation Lock:** Preserve the exact split-payment logic (`Advance QR Payable = Print + Binding`, `COD = Delivery Charge only: Pickup ৳0 / Dhaka ৳69 / Outside ৳149`) and never overwrite a valid multi-page PDF count (`> 1`) with `1`.

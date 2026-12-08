@@ -79,14 +79,13 @@ PRINT_RATES = {
         100: {"bw_single": 4.00, "bw_double": 6.00, "color_single": 8.00, "color_double": 12.00},
     }
 }
-BINDING_RATES = {"pinning": 0, "hardcover": 150, "pvc": 25}
+BINDING_RATES = {"pinning": 0, "paper_sheet": 25, "pvc": 30, "hardcover": 150}
 DELIVERY_RATES = {"pickup": 0, "dhaka": 69, "outside_dhaka": 149}
 ALLOWED_SIZES = set(PRINT_RATES)
 ALLOWED_COLOR_TYPES = {"bw", "color"}
 ALLOWED_SIDES = {"single", "double"}
-ALLOWED_BINDINGS = set(BINDING_RATES) | {"spiral", "none", "staple"}
+ALLOWED_BINDINGS = set(BINDING_RATES) | {"spiral", "spiral_100", "spiral_200", "spiral_500", "none", "staple"}
 ALLOWED_DELIVERY = set(DELIVERY_RATES)
-ALLOWED_PAYMENT_METHODS = {"bkash", "nagad", "rocket", "cellfin", "cod"}
 ALLOWED_PAYMENT_APPS = {"bkash", "nagad", "rocket", "upay", "tap", "islamic_wallet", "surecash", "bank_app"}
 ORDER_STATUSES = [
     "PENDING/VERIFICATION",
@@ -146,8 +145,9 @@ def sorted_orders() -> list[dict[str, Any]]:
 
 
 def count_pdf_pages(contents: bytes) -> int:
-    # Check for PDF magic bytes first - valid PDFs start with %PDF
-    if contents[:5] != b'%PDF-':
+    # Check for PDF magic bytes in first 1024 bytes (PDF header can have offset)
+    header_slice = contents[:1024]
+    if b'%PDF-' not in header_slice:
         raise HTTPException(status_code=400, detail="অবৈধ বা ক্ষতিগ্রস্ত PDF ফাইল।")
 
     if fitz is not None:
@@ -162,6 +162,13 @@ def count_pdf_pages(contents: bytes) -> int:
         try:
             # Use strict=False to tolerate minor PDF xref quirks
             return len(PdfReader(io.BytesIO(contents), strict=False).pages)
+        except Exception:
+            pass
+    # Binary regex fallback: search for /Count N pattern in PDF structure
+    count_matches = re.findall(rb'/Count\s+(\d+)', contents)
+    if count_matches:
+        try:
+            return max(int(m) for m in count_matches)
         except Exception:
             pass
     # If we have %PDF header but both readers fail, assume 1 page instead of rejecting
@@ -203,17 +210,17 @@ def spiral_binding_cost(page_count: int) -> int:
 def calculate_binding_cost(binding: str, page_count: int) -> int:
     if binding in {"none", "staple", "pinning"}:
         return 0
-    if binding == "spiral":
+    if binding in {"spiral", "spiral_100", "spiral_200", "spiral_500"}:
         return spiral_binding_cost(page_count)
     return BINDING_RATES[binding]
 
 
-def validate_customer_fields(phone: str, trx_id: str, payment_method: str) -> tuple[str, str]:
+def validate_customer_fields(phone: str, trx_id: str, payment_app: str) -> tuple[str, str]:
     normalized_phone = re.sub(r"[\s-]", "", phone)
     normalized_trx_id = trx_id.strip()
     if not PHONE_PATTERN.fullmatch(normalized_phone):
         raise HTTPException(status_code=400, detail="সঠিক বাংলাদেশি মোবাইল নম্বর দিন।")
-    if payment_method != "cod" and not TRX_ID_PATTERN.fullmatch(normalized_trx_id):
+    if payment_app != "cod" and payment_app != "bank_app" and not TRX_ID_PATTERN.fullmatch(normalized_trx_id):
         raise HTTPException(status_code=400, detail="TrxID-তে 4-64টি অক্ষর, সংখ্যা, dot, dash বা underscore ব্যবহার করুন।")
     return normalized_phone, normalized_trx_id
 

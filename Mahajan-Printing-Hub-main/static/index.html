@@ -656,79 +656,219 @@
 
     <!-- PRICING OVERLAY (hidden by default) -->
     <div id="pricingOverlay" class="fixed inset-0 z-[90] hidden overflow-y-auto bg-slate-950/75 backdrop-blur-sm p-4 sm:p-8" role="dialog" aria-modal="true" aria-labelledby="pricingOverlayTitle">
-      <div class="max-w-5xl mx-auto my-6 rounded-3xl bg-white p-6 sm:p-10 shadow-2xl relative animate-fade-in">
-        <!-- Close Button at top-right of the white card -->
-        <button type="button" id="closePricingBtn" class="absolute top-5 right-5 z-20 inline-flex items-center justify-center w-10 h-10 rounded-full bg-slate-100 text-slate-600 hover:bg-[#ecfccb] hover:text-[#4d7c0f] transition" aria-label="Close pricing overlay">
-          <i data-lucide="x" class="h-5 w-5"></i>
-        </button>
+      <!-- Mobile-friendly modal container -->
+      <div class="w-[95vw] max-w-4xl max-h-[90vh] mx-auto my-6 rounded-2xl bg-white shadow-2xl relative animate-fade-in flex flex-col overflow-hidden">
 
-        <!-- PRICING CONTENT -->
-        <section id="pricing" class="mt-0 pt-0 border-0">
-          <div class="text-center">
+        <!-- Sticky Header -->
+        <div class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 flex items-center justify-between gap-4 px-4 sm:px-6 py-4 sm:py-5">
+          <div class="flex-1 min-w-0">
             <p class="text-base font-extrabold uppercase tracking-[.14em] text-[#4d7c0f]">Transparent Rates</p>
-            <h2 class="mt-1 text-3xl font-extrabold tracking-tight text-navy sm:text-4xl">Printing &amp; Binding Pricing List</h2>
-            <p class="mt-2 text-sm text-slate-500">No hidden costs. Pay strictly according to paper weight and specification.</p>
+            <h2 class="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-navy">Printing &amp; Binding Pricing List</h2>
           </div>
+          <!-- Touch-friendly close button (min 44x44px) -->
+          <button type="button" id="closePricingBtn" class="flex-shrink-0 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-[#ecfccb] hover:text-[#4d7c0f] transition" aria-label="Close pricing overlay">
+            <i data-lucide="x" class="h-5 w-5"></i>
+          </button>
+        </div>
+
+        <!-- PRICING CONTENT - Scrollable -->
+        <section id="pricing" class="flex-1 overflow-y-auto p-4 sm:p-6">
+          <p class="text-sm text-slate-500 text-center mb-6">No hidden costs. Pay strictly according to paper weight and specification.</p>
 
           <!-- Printing Rates Table -->
-          <div class="mt-10 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm mb-8">
             <div class="bg-gradient-to-r from-[#132e16] to-[#295c19] px-6 py-4 text-white"><h3 class="font-extrabold text-lg">Paper Printing Price Chart</h3></div>
+            <!-- Mobile swipe hint -->
+            <p class="md:hidden text-center text-xs text-slate-500 px-4 py-2 bg-slate-50 border-b border-slate-200">← Swipe horizontally to view all rates →</p>
             <div class="overflow-x-auto">
-              <table class="w-full text-left text-sm text-slate-700">
+              <table class="w-full min-w-[540px] text-left text-sm text-slate-700">
                 <thead class="bg-slate-100 text-xs font-extrabold uppercase text-navy border-b border-slate-200">
                   <tr>
-                    <th class="px-6 py-4">Paper Size</th>
-                    <th class="px-6 py-4">Paper Weight</th>
-                    <th class="px-6 py-4">Black &amp; White (Single Side)</th>
-                    <th class="px-6 py-4">Black &amp; White (Both Side)</th>
-                    <th class="px-6 py-4">Colour Price (Single Side)</th>
-                    <th class="px-6 py-4">Colour Price (Both Side)</th>
+                    <th class="px-6 py-4 whitespace-nowrap">Paper Size</th>
+                    <th class="px-6 py-4 whitespace-nowrap">Paper Weight</th>
+                    <th class="px-6 py-4 whitespace-nowrap">B&amp;W (Single Side)</th>
+                    <th class="px-6 py-4 whitespace-nowrap">B&amp;W (Both Side)</th>
+                    <th class="px-6 py-4 whitespace-nowrap">Colour (Single Side)</th>
+                    <th class="px-6 py-4 whitespace-nowrap">Colour (Both Side)</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-200 font-medium">
-                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">A4</td><td class="px-6 py-3.5">65 GSM</td><td class="px-6 py-3.5">৳ 1.20</td><td class="px-6 py-3.5">৳ 1.40</td><td class="px-6 py-3.5">৳ 1.50</td><td class="px-6 py-3.5">৳ 1.70</td></tr>
-                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">A4</td><td class="px-6 py-3.5">70 GSM</td><td class="px-6 py-3.5">৳ 1.30</td><td class="px-6 py-3.5">৳ 1.50</td><td class="px-6 py-3.5">৳ 1.60</td><td class="px-6 py-3.5">৳ 1.80</td></tr>
-                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">A4</td><td class="px-6 py-3.5">80 GSM</td><td class="px-6 py-3.5">৳ 1.50</td><td class="px-6 py-3.5">৳ 1.70</td><td class="px-6 py-3.5">৳ 1.80</td><td class="px-6 py-3.5">৳ 2.00</td></tr>
-                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">A4</td><td class="px-6 py-3.5">100 GSM</td><td class="px-6 py-3.5">৳ 1.50</td><td class="px-6 py-3.5">৳ 1.80</td><td class="px-6 py-3.5">৳ 2.00</td><td class="px-6 py-3.5">৳ 2.20</td></tr>
-                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">Legal</td><td class="px-6 py-3.5">70 GSM</td><td class="px-6 py-3.5">৳ 1.50</td><td class="px-6 py-3.5">৳ 1.80</td><td class="px-6 py-3.5">৳ 2.00</td><td class="px-6 py-3.5">৳ 2.20</td></tr>
-                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">Legal</td><td class="px-6 py-3.5">80 GSM</td><td class="px-6 py-3.5">৳ 1.80</td><td class="px-6 py-3.5">৳ 2.00</td><td class="px-6 py-3.5">৳ 2.20</td><td class="px-6 py-3.5">৳ 2.50</td></tr>
-                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">Legal</td><td class="px-6 py-3.5">100 GSM</td><td class="px-6 py-3.5">৳ 2.10</td><td class="px-6 py-3.5">৳ 2.20</td><td class="px-6 py-3.5">৳ 2.40</td><td class="px-6 py-3.5">৳ 2.70</td></tr>
-                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">A3</td><td class="px-6 py-3.5">80 GSM</td><td class="px-6 py-3.5">৳ 3.00</td><td class="px-6 py-3.5">৳ 5.00</td><td class="px-6 py-3.5">৳ 6.00</td><td class="px-6 py-3.5">৳ 10.00</td></tr>
-                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">A3</td><td class="px-6 py-3.5">100 GSM</td><td class="px-6 py-3.5">৳ 4.00</td><td class="px-6 py-3.5">৳ 6.00</td><td class="px-6 py-3.5">৳ 8.00</td><td class="px-6 py-3.5">৳ 12.00</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy whitespace-nowrap">A4</td><td class="px-6 py-3.5 whitespace-nowrap">65 GSM</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 1.20</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 1.40</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 1.50</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 1.70</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy whitespace-nowrap">A4</td><td class="px-6 py-3.5 whitespace-nowrap">70 GSM</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 1.30</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 1.50</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 1.60</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 1.80</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy whitespace-nowrap">A4</td><td class="px-6 py-3.5 whitespace-nowrap">80 GSM</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 1.50</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 1.70</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 1.80</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 2.00</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy whitespace-nowrap">A4</td><td class="px-6 py-3.5 whitespace-nowrap">100 GSM</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 1.50</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 1.80</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 2.00</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 2.20</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy whitespace-nowrap">Legal</td><td class="px-6 py-3.5 whitespace-nowrap">70 GSM</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 1.50</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 1.80</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 2.00</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 2.20</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy whitespace-nowrap">Legal</td><td class="px-6 py-3.5 whitespace-nowrap">80 GSM</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 1.80</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 2.00</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 2.20</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 2.50</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy whitespace-nowrap">Legal</td><td class="px-6 py-3.5 whitespace-nowrap">100 GSM</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 2.10</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 2.20</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 2.40</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 2.70</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy whitespace-nowrap">A3</td><td class="px-6 py-3.5 whitespace-nowrap">80 GSM</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 3.00</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 5.00</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 6.00</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 10.00</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy whitespace-nowrap">A3</td><td class="px-6 py-3.5 whitespace-nowrap">100 GSM</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 4.00</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 6.00</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 8.00</td><td class="px-6 py-3.5 whitespace-nowrap">৳ 12.00</td></tr>
                 </tbody>
               </table>
             </div>
           </div>
 
-          <!-- Binding Rates Table -->
-          <div class="mt-8 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <!-- Binding Rates - Desktop Table + Mobile Cards -->
+          <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm mb-8">
             <div class="bg-[#65a30d] px-6 py-4 text-white"><h3 class="font-extrabold text-lg">Binding Options &amp; Service Charges</h3></div>
-            <div class="overflow-x-auto">
-              <table class="w-full text-left text-sm text-slate-700">
+
+            <!-- Desktop Table (hidden on mobile) -->
+            <div class="hidden md:block overflow-x-auto">
+              <table class="w-full min-w-[480px] text-left text-sm text-slate-700">
                 <thead class="bg-slate-100 text-xs font-extrabold uppercase text-navy border-b border-slate-200">
                   <tr>
-                    <th class="px-6 py-4">Binding Type</th>
-                    <th class="px-6 py-4">Page Range / Specification</th>
-                    <th class="px-6 py-4">Price</th>
+                    <th class="px-6 py-4 whitespace-nowrap">Binding Type</th>
+                    <th class="px-6 py-4 whitespace-nowrap">Page Range / Specification</th>
+                    <th class="px-6 py-4 whitespace-nowrap">Price</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-200 font-medium">
-                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">Pinning</td><td class="px-6 py-3.5">Any page count</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 0</td></tr>
-                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">Paper Sheet</td><td class="px-6 py-3.5">Any page count</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 25</td></tr>
-                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">Spiral Binding</td><td class="px-6 py-3.5">1 – 100 Pages</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 70</td></tr>
-                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">Spiral Binding</td><td class="px-6 py-3.5">101 – 200 Pages</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 100</td></tr>
-                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">Spiral Binding</td><td class="px-6 py-3.5">201 – 500+ Pages (Thick Ring)</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 180</td></tr>
-                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">Hard Cover</td><td class="px-6 py-3.5">Any page count</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 150</td></tr>
-                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy">PVC Sheet</td><td class="px-6 py-3.5">Any page count</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 30</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy whitespace-nowrap">Pinning</td><td class="px-6 py-3.5 whitespace-nowrap">Any page count</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 0</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy whitespace-nowrap">Paper Sheet</td><td class="px-6 py-3.5 whitespace-nowrap">Any page count</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 25</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy whitespace-nowrap">Spiral Binding</td><td class="px-6 py-3.5 whitespace-nowrap">1 – 100 Pages</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 70</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy whitespace-nowrap">Spiral Binding</td><td class="px-6 py-3.5 whitespace-nowrap">101 – 200 Pages</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 100</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy whitespace-nowrap">Spiral Binding</td><td class="px-6 py-3.5 whitespace-nowrap">201 – 500+ Pages (Thick Ring)</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 180</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy whitespace-nowrap">Hard Cover</td><td class="px-6 py-3.5 whitespace-nowrap">Any page count</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 150</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy whitespace-nowrap">PVC Sheet</td><td class="px-6 py-3.5 whitespace-nowrap">Any page count</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 30</td></tr>
                 </tbody>
               </table>
+            </div>
+
+            <!-- Mobile Stacked Cards (visible only on mobile) -->
+            <div class="md:hidden p-4 space-y-3">
+              <div class="flex items-center justify-between p-4 rounded-xl bg-white border border-slate-200 shadow-sm">
+                <div class="flex items-center gap-3">
+                  <span class="grid h-10 w-10 place-items-center rounded-lg bg-[#f7fee7] text-[#65a30d]"><i data-lucide="clipboard" class="h-5 w-5"></i></span>
+                  <div>
+                    <p class="font-bold text-navy">Pinning</p>
+                    <p class="text-xs text-slate-500">Any page count</p>
+                  </div>
+                </div>
+                <span class="font-black text-[#4d7c0f] text-lg">৳ 0</span>
+              </div>
+              <div class="flex items-center justify-between p-4 rounded-xl bg-white border border-slate-200 shadow-sm">
+                <div class="flex items-center gap-3">
+                  <span class="grid h-10 w-10 place-items-center rounded-lg bg-[#f7fee7] text-[#65a30d]"><i data-lucide="file-text" class="h-5 w-5"></i></span>
+                  <div>
+                    <p class="font-bold text-navy">Paper Sheet</p>
+                    <p class="text-xs text-slate-500">Any page count</p>
+                  </div>
+                </div>
+                <span class="font-black text-[#4d7c0f] text-lg">৳ 25</span>
+              </div>
+              <div class="flex items-center justify-between p-4 rounded-xl bg-white border border-slate-200 shadow-sm">
+                <div class="flex items-center gap-3">
+                  <span class="grid h-10 w-10 place-items-center rounded-lg bg-[#f7fee7] text-[#65a30d]"><i data-lucide="book-open" class="h-5 w-5"></i></span>
+                  <div>
+                    <p class="font-bold text-navy">Spiral Binding</p>
+                    <p class="text-xs text-slate-500">1 – 100 Pages</p>
+                  </div>
+                </div>
+                <span class="font-black text-[#4d7c0f] text-lg">৳ 70</span>
+              </div>
+              <div class="flex items-center justify-between p-4 rounded-xl bg-white border border-slate-200 shadow-sm">
+                <div class="flex items-center gap-3">
+                  <span class="grid h-10 w-10 place-items-center rounded-lg bg-[#f7fee7] text-[#65a30d]"><i data-lucide="book-open" class="h-5 w-5"></i></span>
+                  <div>
+                    <p class="font-bold text-navy">Spiral Binding</p>
+                    <p class="text-xs text-slate-500">101 – 200 Pages</p>
+                  </div>
+                </div>
+                <span class="font-black text-[#4d7c0f] text-lg">৳ 100</span>
+              </div>
+              <div class="flex items-center justify-between p-4 rounded-xl bg-white border border-slate-200 shadow-sm">
+                <div class="flex items-center gap-3">
+                  <span class="grid h-10 w-10 place-items-center rounded-lg bg-[#f7fee7] text-[#65a30d]"><i data-lucide="book-open" class="h-5 w-5"></i></span>
+                  <div>
+                    <p class="font-bold text-navy">Spiral Binding</p>
+                    <p class="text-xs text-slate-500">201 – 500+ Pages (Thick Ring)</p>
+                  </div>
+                </div>
+                <span class="font-black text-[#4d7c0f] text-lg">৳ 180</span>
+              </div>
+              <div class="flex items-center justify-between p-4 rounded-xl bg-white border border-slate-200 shadow-sm">
+                <div class="flex items-center gap-3">
+                  <span class="grid h-10 w-10 place-items-center rounded-lg bg-[#f7fee7] text-[#65a30d]"><i data-lucide="hard-drive" class="h-5 w-5"></i></span>
+                  <div>
+                    <p class="font-bold text-navy">Hard Cover</p>
+                    <p class="text-xs text-slate-500">Any page count</p>
+                  </div>
+                </div>
+                <span class="font-black text-[#4d7c0f] text-lg">৳ 150</span>
+              </div>
+              <div class="flex items-center justify-between p-4 rounded-xl bg-white border border-slate-200 shadow-sm">
+                <div class="flex items-center gap-3">
+                  <span class="grid h-10 w-10 place-items-center rounded-lg bg-[#f7fee7] text-[#65a30d]"><i data-lucide="shield" class="h-5 w-5"></i></span>
+                  <div>
+                    <p class="font-bold text-navy">PVC Sheet</p>
+                    <p class="text-xs text-slate-500">Any page count</p>
+                  </div>
+                </div>
+                <span class="font-black text-[#4d7c0f] text-lg">৳ 30</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Delivery Charges - Desktop Table + Mobile Cards -->
+          <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm mb-8">
+            <div class="bg-teal px-6 py-4 text-white"><h3 class="font-extrabold text-lg">Delivery Charges</h3></div>
+
+            <!-- Desktop Table (hidden on mobile) -->
+            <div class="hidden md:block overflow-x-auto">
+              <table class="w-full min-w-[420px] text-left text-sm text-slate-700">
+                <thead class="bg-slate-100 text-xs font-extrabold uppercase text-navy border-b border-slate-200">
+                  <tr>
+                    <th class="px-6 py-4 whitespace-nowrap">Delivery Option</th>
+                    <th class="px-6 py-4 whitespace-nowrap">Coverage</th>
+                    <th class="px-6 py-4 whitespace-nowrap">Charge</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 font-medium">
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy whitespace-nowrap">Pickup from Nilkhet</td><td class="px-6 py-3.5 whitespace-nowrap">Shop collection</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 0 (Free)</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy whitespace-nowrap">Inside Dhaka</td><td class="px-6 py-3.5 whitespace-nowrap">Dhaka city area</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 69 (COD)</td></tr>
+                  <tr class="hover:bg-[#f7fee7]/70"><td class="px-6 py-3.5 font-bold text-navy whitespace-nowrap">Outside Dhaka</td><td class="px-6 py-3.5 whitespace-nowrap">All other districts</td><td class="px-6 py-3.5 font-bold text-[#4d7c0f]">৳ 149 (COD)</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Mobile Stacked Cards (visible only on mobile) -->
+            <div class="md:hidden p-4 space-y-3">
+              <div class="flex items-center justify-between p-4 rounded-xl bg-white border border-slate-200 shadow-sm">
+                <div class="flex items-center gap-3">
+                  <span class="grid h-10 w-10 place-items-center rounded-lg bg-teal/10 text-teal"><i data-lucide="store" class="h-5 w-5"></i></span>
+                  <div>
+                    <p class="font-bold text-navy">Pickup from Nilkhet</p>
+                    <p class="text-xs text-slate-500">Shop collection</p>
+                  </div>
+                </div>
+                <span class="font-black text-[#4d7c0f] text-lg">৳ 0 (Free)</span>
+              </div>
+              <div class="flex items-center justify-between p-4 rounded-xl bg-white border border-slate-200 shadow-sm">
+                <div class="flex items-center gap-3">
+                  <span class="grid h-10 w-10 place-items-center rounded-lg bg-teal/10 text-teal"><i data-lucide="map-pin" class="h-5 w-5"></i></span>
+                  <div>
+                    <p class="font-bold text-navy">Inside Dhaka</p>
+                    <p class="text-xs text-slate-500">Dhaka city area · COD</p>
+                  </div>
+                </div>
+                <span class="font-black text-[#4d7c0f] text-lg">৳ 69</span>
+              </div>
+              <div class="flex items-center justify-between p-4 rounded-xl bg-white border border-slate-200 shadow-sm">
+                <div class="flex items-center gap-3">
+                  <span class="grid h-10 w-10 place-items-center rounded-lg bg-teal/10 text-teal"><i data-lucide="truck" class="h-5 w-5"></i></span>
+                  <div>
+                    <p class="font-bold text-navy">Outside Dhaka</p>
+                    <p class="text-xs text-slate-500">All other districts · COD</p>
+                  </div>
+                </div>
+                <span class="font-black text-[#4d7c0f] text-lg">৳ 149</span>
+              </div>
             </div>
           </div>
         </section>
 
-        <!-- Order Now Button - Lime-Green gradient, placed at bottom-right below Binding table -->
-        <div class="mt-6 flex justify-end">
-          <button type="button" id="pricingOrderNowBtn" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#65a30d] to-[#84CC16] px-7 font-extrabold text-white shadow-[0_8px_20px_rgba(101,163,13,0.28)] hover:from-[#4d7c0f] hover:to-[#65a30d] hover:-translate-y-0.5 transition-all">Order Now <i data-lucide="arrow-right" class="h-4 w-4"></i></button>
+        <!-- Sticky Footer with Order Now Button -->
+        <div class="sticky bottom-0 z-20 bg-white/95 backdrop-blur border-t border-slate-200 px-4 sm:px-6 py-4 sm:py-5">
+          <button type="button" id="pricingOrderNowBtn" class="w-full sm:w-auto inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#65a30d] to-[#84CC16] px-7 font-extrabold text-white shadow-[0_8px_20px_rgba(101,163,13,0.28)] hover:from-[#4d7c0f] hover:to-[#65a30d] hover:-translate-y-0.5 transition-all">Order Now <i data-lucide="arrow-right" class="h-4 w-4"></i></button>
         </div>
       </div>
     </div>
@@ -784,7 +924,7 @@
     <div class="mx-auto mt-12 max-w-7xl border-t border-white/10 pt-6 text-center text-xs text-slate-400">© 2026 Mahajan IT Printing Hub. A sister concern of Mahajan IT Consultancy & Logistics. All rights reserved. </div>
   </footer>
 
-  <script src="app.js?v=55.0"></script>
+  <script src="app.js?v=58.0"></script>
 <script>
   // Initialize Lucide icons on load
   if (window.lucide) lucide.createIcons();

@@ -6,7 +6,9 @@
       "Bash(node --check static/app.js)",
       "Bash(python -m py_compile main.py)",
       "Bash(git add *)",
-      "Bash(git commit *)"
+      "Bash(git commit *)",
+      "Bash(curl -s http://localhost:8000/admin)",
+      "Bash(curl -s http://localhost:8000/)"
     ]
   }
 }

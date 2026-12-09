@@ -1362,8 +1362,14 @@ if (orderForm) {
   });
 }
 
-// Order statuses matching main.py
+// Order statuses matching main.py (new 5-stage system)
 const ORDER_STATUSES = [
+  'RECEIVED',
+  'CONFIRMED',
+  'PRINTING_BINDING',
+  'PICKED_UP',
+  'DELIVERED',
+  // Legacy statuses for backward compatibility
   'PENDING/VERIFICATION',
   'SUCCESS',
   'REJECTED',
@@ -1374,22 +1380,30 @@ const ORDER_STATUSES = [
 ];
 
 // Normalize status for progress bar (handle both server and admin statuses)
+// Returns 1-based index: 1=Received, 2=Confirmed, 3=Printing & Binding, 4=Picked Up, 5=Delivered
 function getProgressStatusIndex(status) {
-  if (!status) return 0;
+  if (!status) return 1;
   const s = String(status).trim().toLowerCase();
   const mapping = {
-    'pending/verification': 0,
-    'success': 1,
-    'rejected': 1,
-    'printing in progress': 2,
-    'printing & binding': 2,
-    'confirmed': 1,
+    // New statuses
+    'received': 1,
+    'confirmed': 2,
+    'printing_binding': 3,
+    'picked_up': 4,
+    'delivered': 5,
+    // Legacy statuses (backward compatibility)
+    'pending/verification': 1,
+    'success': 2,
+    'rejected': 2,
+    'printing in progress': 3,
+    'printing & binding': 3,
+    'confirmed': 2,
     'binding & finishing': 3,
     'ready for pickup': 4,
-    'out for delivery': 3,
+    'out for delivery': 4,
     'delivered': 5,
   };
-  return mapping[s] ?? 0;
+  return mapping[s] ?? 1;
 }
 
 const trackForm = document.getElementById('trackForm');
@@ -1441,51 +1455,67 @@ if (trackOrderBtn) {
   });
 }
 
-function renderProgressStep(stepNum, stepName, isActive = false, isCompleted = false) {
+function renderProgressStep(stepNum, stepName, shortName, isActive = false, isCompleted = false) {
   if (isCompleted) {
-    return `<div class="flex flex-col items-center gap-1.5">
+    return `<div class="flex flex-col items-center gap-1.5 min-w-0">
       <div class="relative w-10 h-10 rounded-full bg-emerald-500 text-white flex items-center justify-center font-bold text-sm shadow-sm">
         <i data-lucide="check" class="h-5 w-5"></i>
       </div>
-      <span class="text-xs font-semibold text-slate-700 text-center whitespace-nowrap">${stepName}</span>
+      <span class="text-[10px] sm:text-xs font-semibold text-slate-700 text-center whitespace-nowrap leading-tight">${shortName}</span>
     </div>`;
   }
   if (isActive) {
-    return `<div class="flex flex-col items-center gap-1.5">
+    return `<div class="flex flex-col items-center gap-1.5 min-w-0">
       <div class="relative w-10 h-10 rounded-full bg-royalBlue text-white flex items-center justify-center font-bold text-sm ring-4 ring-blue-200 shadow-sm">
         <span class="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-emerald-400 animate-ping"></span>
         <span class="text-lg">${stepNum}</span>
       </div>
-      <span class="text-xs font-extrabold text-royalBlue text-center whitespace-nowrap">${stepName}</span>
+      <span class="text-[10px] sm:text-xs font-extrabold text-royalBlue text-center whitespace-nowrap leading-tight">${shortName}</span>
     </div>`;
   }
-  return `<div class="flex flex-col items-center gap-1.5">
+  return `<div class="flex flex-col items-center gap-1.5 min-w-0">
     <div class="w-10 h-10 rounded-full border-2 border-slate-300 bg-white flex items-center justify-center font-bold text-slate-400">
       <span class="text-sm">${stepNum}</span>
     </div>
-    <span class="text-xs font-medium text-slate-400 text-center whitespace-nowrap">${stepName}</span>
+    <span class="text-[10px] sm:text-xs font-medium text-slate-400 text-center whitespace-nowrap leading-tight">${shortName}</span>
   </div>`;
 }
 
 function renderOrderCard(container, order) {
-  const statusIndex = getProgressStatusIndex(order.status_code || 'PENDING/VERIFICATION');
-  const completedSteps = statusIndex >= 0 ? statusIndex + 1 : 0;
+  const statusIndex = getProgressStatusIndex(order.status_code || 'RECEIVED');
   const isLastStep = statusIndex === 5;
 
-  const statusLabel = String(order.status_code || 'PENDING/VERIFICATION').replace(/\//g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  // Status labels for display
+  const STATUS_LABELS = {
+    'RECEIVED': 'অর্ডার গ্রহণ',
+    'CONFIRMED': 'পেমেন্ট ভেরিফাই',
+    'PRINTING_BINDING': 'প্রিন্ট ও বাইন্ড',
+    'PICKED_UP': 'পিক আপ করা',
+    'DELIVERED': 'ডেলিভার্ড',
+    // Legacy
+    'PENDING/VERIFICATION': 'অর্ডার গ্রহণ',
+    'SUCCESS': 'পেমেন্ট ভেরিফাই',
+    'REJECTED': 'বাতিল',
+    'Printing in Progress': 'প্রিন্ট ও বাইন্ড',
+    'Binding & Finishing': 'প্রিন্ট ও বাইন্ড',
+    'Ready for Pickup': 'পিক আপ করা',
+    'Delivered': 'ডেলিভার্ড',
+  };
+  const statusLabel = STATUS_LABELS[order.status_code || 'RECEIVED'] || 'অর্ডার গ্রহণ';
 
+  // 5-stage steps with English name and Bengali short label
   const steps = [
-    { name: 'Received', short: 'Received' },
-    { name: 'Confirmed', short: 'Confirmed' },
-    { name: 'Printing & Binding', short: 'Printing' },
-    { name: 'Out for Delivery', short: 'Delivery' },
-    { name: 'Delivered', short: 'Delivered' }
+    { name: 'Received', short: 'অর্ডার গ্রহণ' },
+    { name: 'Confirmed', short: 'পেমেন্ট ভেরিফাই' },
+    { name: 'Printing & Binding', short: 'প্রিন্ট ও বাইন্ড' },
+    { name: 'Picked Up by Delivery Man', short: 'পিক আপ করা' },
+    { name: 'Delivered', short: 'ডেলিভার্ড' }
   ];
 
   const progressHtml = steps.map((step, idx) => {
-    const isActive = idx === statusIndex;
-    const isCompleted = idx < completedSteps;
-    return renderProgressStep(idx + 1, step.short, isActive, isCompleted);
+    const isActive = idx + 1 === statusIndex;
+    const isCompleted = idx + 1 < statusIndex;
+    return renderProgressStep(idx + 1, step.name, step.short, isActive, isCompleted);
   }).join('');
 
   const details = order.details || {};
@@ -1504,6 +1534,16 @@ function renderOrderCard(container, order) {
     : deliveryMethod === 'dhaka' ? 'Inside Dhaka (৳69 COD)'
     : deliveryMethod === 'outside_dhaka' ? 'Outside Dhaka (৳149 COD)'
     : deliveryMethod;
+
+  // Helper text for each status
+  const STATUS_HELPER_TEXT = {
+    1: 'আপনার অর্ডার গ্রহণ করা হয়েছে। এখন পেমেন্ট ভেরিফিকেশনের জন্য অপেক্ষা করুন।',
+    2: 'পেমেন্ট ভেরিফাই হয়েছে। শীঘ্রই প্রিন্টিং শুরু হবে।',
+    3: 'আপনার ডকুমেন্ট প্রিন্ট ও বাইন্ডিং হচ্ছে।',
+    4: 'ডেলিভারি ম্যান আপনার অর্ডার পিক আপ করেছে। শীঘ্রই ডেলিভার হবে।',
+    5: 'অর্ডার গ্রাহকের হাতে ডেলিভার্ড হয়েছে। ধন্যবাদ!',
+  };
+  const helperText = STATUS_HELPER_TEXT[statusIndex] || '';
 
   const card = document.createElement('div');
   card.className = 'rounded-2xl border border-slate-200 bg-white p-6 shadow-sm';
@@ -1543,21 +1583,22 @@ function renderOrderCard(container, order) {
       <div class="relative">
         <!-- Connecting track bar -->
         <div class="absolute top-5 left-5 right-5 h-1 bg-slate-200 rounded-full overflow-hidden" aria-hidden="true">
-          <div class="h-full bg-emerald-500 transition-all duration-500" style="width: ${(statusIndex / 4) * 100}%"></div>
+          <div class="h-full bg-emerald-500 transition-all duration-500" style="width: ${((statusIndex - 1) / 4) * 100}%"></div>
         </div>
         <!-- Step nodes -->
-        <div class="relative grid grid-cols-5 gap-0 md:gap-x-2 ${statusIndex > 0 ? '' : ''}" style="min-width: 0;">
+        <div class="relative grid grid-cols-5 gap-0 md:gap-x-2" style="min-width: 0;">
           ${progressHtml}
         </div>
       </div>
-      ${isLastStep ? `<p class="mt-3 text-center text-sm text-emerald-600 font-semibold">Order has been delivered</p>` : ''}
+      ${helperText ? `<p class="mt-4 text-center text-sm text-slate-600 font-medium bg-slate-50 rounded-xl px-4 py-3">${helperText}</p>` : ''}
+      ${isLastStep ? `<p class="mt-3 text-center text-sm text-emerald-600 font-semibold">অর্ডার গ্রাহকের হাতে ডেলিভার্ড হয়েছে</p>` : ''}
     </div>
 
     ${order.trx_id ? `
     <div class="mt-6 p-4 bg-slate-50 rounded-xl border border-slate-200">
       <h4 class="text-sm font-bold text-navy mb-2">Payment Verification</h4>
       <p class="text-sm text-slate-600">Transaction ID: <span class="font-mono text-navy">${order.trx_id}</span></p>
-      <p class="text-sm text-slate-600">Status: ${order.status_label}</p>
+      <p class="text-sm text-slate-600">Status: ${statusLabel}</p>
     </div>
     ` : ''}
   `;

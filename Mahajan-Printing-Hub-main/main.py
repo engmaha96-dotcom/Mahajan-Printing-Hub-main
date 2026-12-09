@@ -88,6 +88,12 @@ ALLOWED_BINDINGS = set(BINDING_RATES) | {"spiral", "spiral_100", "spiral_200", "
 ALLOWED_DELIVERY = set(DELIVERY_RATES)
 ALLOWED_PAYMENT_APPS = {"bkash", "nagad", "rocket", "upay", "tap", "islamic_wallet", "surecash", "bank_app"}
 ORDER_STATUSES = [
+    "RECEIVED",
+    "CONFIRMED",
+    "PRINTING_BINDING",
+    "PICKED_UP",
+    "DELIVERED",
+    # Legacy statuses for backward compatibility
     "PENDING/VERIFICATION",
     "SUCCESS",
     "REJECTED",
@@ -447,7 +453,7 @@ async def process_checkout(
             "trx_id": html.escape(trx_id),
             "payment_mobile": payment_mobile,
             "amount": expected_amount,
-            "status": "PENDING/VERIFICATION",
+            "status": "RECEIVED",
             "file_name": saved_filenames[0],
             "file_names": saved_filenames,
             "details": {
@@ -470,10 +476,10 @@ async def process_checkout(
         "status": "success",
         "order_id": order_id,
         "amount": expected_amount,
-        "status_code": "PENDING/VERIFICATION",
+        "status_code": "RECEIVED",
         "payment_app": payment_app,
         "trx_id": trx_id,
-        "message": f"ধন্যবাদ {customer_name}! আপনার অর্ডারটি সফলভাবে গ্রহণ করা হয়েছে। এটি বর্তমানে ভেরিফিকেশনের জন্য PENDING অবস্থায় আছে।",
+        "message": f"ধন্যবাদ {customer_name}! আপনার অর্ডারটি সফলভাবে গ্রহণ করা হয়েছে। এটি বর্তমানে অর্ডার গ্রহণ (RECEIVED) অবস্থায় আছে।",
     }
 
 

@@ -294,7 +294,7 @@
         </div>
 
         <!-- Circular Ring Stepper -->
-        <div class="mb-6 relative grid grid-cols-4 items-start gap-2" aria-label="Order progress" role="tablist">
+        <div class="mb-10 relative grid grid-cols-4 items-start gap-2" aria-label="Order progress" role="tablist">
           <!-- Connecting progress line -->
           <div class="absolute top-6 left-[12.5%] right-[12.5%] h-[3px] bg-slate-200 rounded-full" aria-hidden="true">
             <div id="wizardProgressLine" class="h-full bg-[#84CC16] rounded-full transition-all duration-300 ease-out" style="width: 0%"></div>
@@ -335,14 +335,14 @@
             
             <label id="dropZone" for="pdfFile" class="drop-zone flex min-h-60 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-paper px-5 text-center transition hover:border-[#84CC16] hover:bg-[#f7fee7]/70">
               <span class="grid h-16 w-16 place-items-center rounded-2xl bg-white text-[#65a30d] shadow-sm"><i data-lucide="cloud-upload" class="h-8 w-8"></i></span>
-              <strong class="mt-4 text-base font-extrabold text-navy">Upload up to 10 PDFs (Max 200 MB total)</strong>
+              <strong class="mt-4 text-base font-extrabold text-navy">Upload your PDF</strong>
               <span class="mt-1 text-sm text-slate-500">or <span class="font-extrabold text-[#65a30d] underline decoration-[#84CC16] decoration-2 underline-offset-2">browse your device</span></span>
               <span class="mt-3 rounded-full bg-white px-3 py-1 text-xs font-bold text-slate-500 shadow-sm">Maximum 10 files · 200 MB total</span>
               <input id="pdfFile" class="sr-only" type="file" accept="application/pdf,.pdf" multiple>
             </label>
 
             <!-- Multi-file Control Buttons Bar -->
-            <div id="uploadControls" class="mt-5 flex flex-wrap items-center justify-between gap-3">
+            <div id="uploadControls" class="mt-5 flex items-center justify-between gap-3">
               <label for="pdfFile" class="inline-flex cursor-pointer items-center gap-2 rounded-xl border-2 border-[#84CC16] bg-[#f7fee7] px-4 py-2 text-sm font-extrabold text-navy hover:bg-[#ecfccb] transition">
                 <i data-lucide="plus" class="h-4 w-4"></i> Add Files
               </label>
@@ -504,8 +504,10 @@
             </div>
 
             <!-- 3. PAYMENT INSTRUCTIONS & SPLIT BILLING RULES -->
-            <div class="mb-6 rounded-2xl border border-gold/30 bg-gold/10 p-5 text-sm leading-6 text-ink">
-              <strong class="flex items-center gap-2 text-gold"><i data-lucide="info" class="h-4 w-4"></i> Payment Instructions & Split Billing Rules</strong>
+            <details class="mb-6 rounded-2xl border border-gold/30 bg-gold/10 p-5 text-sm leading-6 text-ink">
+              <summary class="cursor-pointer text-gold font-semibold flex items-center gap-2 hover:text-[#65a30d] transition">
+                <i data-lucide="info" class="h-4 w-4"></i> Payment Instructions & Split Billing Rules
+              </summary>
               <div class="mt-3 space-y-2 text-slate-700">
                 <p><span class="font-semibold">১.</span> Scan the Bangla QR code above using <strong>bKash, Nagad, Rocket, Upay, Tap, Islamic Wallet, SureCash</strong> or any <strong>Bank App</strong>.</p>
                 <p><span class="font-semibold">২.</span> Pay the <strong>Advance Payable</strong> amount (Print Cost + Binding Cost only). Delivery charge is <strong>Cash on Delivery (COD)</strong> — pay to the courier upon receipt.</p>
@@ -513,7 +515,7 @@
                 <p><span class="font-semibold">৪.</span> After payment, select your <strong>Payment App</strong> below and enter the <strong>Transaction ID (TrxID) / Reference Number</strong>.</p>
                 <p><span class="font-semibold">৫.</span> Press <strong>"Confirm Order"</strong> to submit. Your order will be <strong>PENDING/VERIFICATION</strong> until payment is verified.</p>
               </div>
-            </div>
+            </details>
 
             <!-- 4. APP SELECTOR, MANDATORY TRXID & BUTTON LOCK -->
             <div class="mb-6 space-y-5">
@@ -635,14 +637,14 @@
             </div>
           </div>
 
-          <ul class="mt-4 space-y-2.5 text-xs text-slate-700 font-semibold">
-            <li class="flex items-center gap-2"><span class="text-base">📜</span> দলিল ও চুক্তিপত্র / Deed Documents</li>
-            <li class="flex items-center gap-2"><span class="text-base">🏛️</span> অফিসিয়াল স্ট্যাম্প / Official Stamps</li>
-            <li class="flex items-center gap-2"><span class="text-base">📐</span> অটোক্যাড অঙ্কন / AutoCAD Drawings</li>
-            <li class="flex items-center gap-2"><span class="text-base">🖼️</span> ডিজিটাল ব্যানার / Digital Banners</li>
-            <li class="flex items-center gap-2"><span class="text-base">✉️</span> এনভেলপ ও লেটারহেড / Envelopes & Letterheads</li>
-            <li class="flex items-center gap-2"><span class="text-base">🧾</span> ক্যাশ মেমো ও ইনভয়েস / Cash Memo & Invoices</li>
-            <li class="flex items-center gap-2"><span class="text-base">🎴</span> বিজনেস কার্ড, লিফলেট ও স্টিকার / Cards, Leaflets & Stickers</li>
+          <ul class="mt-4 space-y-2.5 text-[13px] leading-snug text-slate-700 font-semibold">
+            <li class="flex items-center gap-2"><span class="text-[17px] shrink-0">📜</span> দলিল ও চুক্তিপত্র / Deed Documents</li>
+            <li class="flex items-center gap-2"><span class="text-[17px] shrink-0">🏛️</span> অফিসিয়াল স্ট্যাম্প / Official Stamps</li>
+            <li class="flex items-center gap-2"><span class="text-[17px] shrink-0">📐</span> অটোক্যাড অঙ্কন / AutoCAD Drawings</li>
+            <li class="flex items-center gap-2"><span class="text-[17px] shrink-0">🖼️</span> ডিজিটাল ব্যানার / Digital Banners</li>
+            <li class="flex items-center gap-2"><span class="text-[17px] shrink-0">✉️</span> এনভেলপ ও লেটারহেড / Envelopes & Letterheads</li>
+            <li class="flex items-center gap-2"><span class="text-[17px] shrink-0">🧾</span> ক্যাশ মেমো ও ইনভয়েস / Cash Memo & Invoices</li>
+            <li class="flex items-center gap-2"><span class="text-[17px] shrink-0">🎴</span> বিজনেস কার্ড, লিফলেট ও স্টিকার / Cards, Leaflets & Stickers</li>
           </ul>
 
           <div class="mt-6 pt-2">
@@ -912,7 +914,7 @@
         <h2 class="text-sm font-extrabold uppercase tracking-[.08em] text-white">VISIT &amp; CONTACT US</h2>
         <div class="mt-5 space-y-3.5 text-slate-300">
           <p class="flex gap-3 leading-6"><i data-lucide="map-pin" class="mt-1 h-4 w-4 shrink-0 text-blue-400"></i><span>Banizza Bitan Super Market, 2nd Floor, Shop No. C-61, C-62, Nilkhet, New Market, Dhaka-1205.</span></p>
-          <p class="flex gap-3"><i data-lucide="clock-3" class="mt-0.5 h-4 w-4 shrink-0 text-blue-400"></i><span>Operating Hours: 9:30 AM – 9:00 PM (Daily except Market & public holidays.)</span></p>
+          <p class="flex gap-3"><i data-lucide="clock-3" class="mt-0.5 h-4 w-4 shrink-0 text-blue-400"></i><span>Operating Hours: 10:00 AM – 9:00 PM (Daily except Market & public holidays.)</span></p>
           <p class="flex gap-3"><i data-lucide="phone" class="mt-0.5 h-4 w-4 shrink-0 text-blue-400"></i><a href="tel:01839802001" class="transition hover:text-white">01839802001</a></p>
           <p class="flex gap-3"><i data-lucide="mail" class="mt-0.5 h-4 w-4 shrink-0 text-blue-400"></i><a href="mailto:mahajan.micl@gmail.com" class="hover:text-white transition text-sm">mahajan.micl@gmail.com</a></p>
           <p class="flex gap-3"><i data-lucide="message-circle" class="mt-0.5 h-4 w-4 shrink-0 text-blue-400"></i><span>WhatsApp · Bangla QR: Scan & Pay with any Banking App</span></p>
@@ -930,7 +932,7 @@
     <div class="mx-auto mt-12 max-w-7xl border-t border-white/10 pt-6 text-center text-xs text-slate-400">© 2026 Mahajan IT Printing Hub. All rights reserved. </div>
   </footer>
 
-    <script src="app.js?v=63.0"></script>
+    <script src="app.js?v=56.0"></script>
 <script>
   // Initialize Lucide icons on load
   if (window.lucide) lucide.createIcons();
@@ -1138,3 +1140,4 @@
   </section>
 </body>
 </html>
+

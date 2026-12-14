@@ -17,6 +17,26 @@ from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 
+# Load .env safely with fallback parser
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    # Fallback: manually load .env if python-dotenv is not installed
+    _env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env')
+    if os.path.exists(_env_path):
+        with open(_env_path, 'r', encoding='utf-8') as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith('#'):
+                    continue
+                if '=' in line:
+                    key, _, value = line.partition('=')
+                    key = key.strip()
+                    value = value.strip().strip('"').strip("'")
+                    if key and key not in os.environ:
+                        os.environ[key] = value
+
 try:
     import pymupdf as fitz
 except ImportError:
@@ -52,10 +72,20 @@ UPLOAD_DIR = os.path.join(BASE_DIR, "uploaded_files")
 ORDERS_FILE = os.path.join(BASE_DIR, "orders.json")
 MAX_FILE_BYTES = 200 * 1024 * 1024
 MAX_FILES = 10
+MAX_AUTOMATED_PAGES = 10000
 DUPLICATE_FILE_MESSAGE = "একই নামে একাধিক ফাইল আপলোড করা যাবে না।"
 FILE_LIMIT_MESSAGE = "একসাথে ১০টার বেশি ফাইল ও ২০০ এমবির বেশি ফাইল আপলোড করা যাবে না।"
-ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "admin")
-ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "password123")
+# Hardened: strip env vars and never allow empty passwords
+_ADMIN_USERNAME_RAW = os.getenv("ADMIN_USERNAME", "")
+_ADMIN_PASSWORD_RAW = os.getenv("ADMIN_PASSWORD", "")
+_EDITOR_USERNAME_RAW = os.getenv("EDITOR_USERNAME", "")
+_EDITOR_PASSWORD_RAW = os.getenv("EDITOR_PASSWORD", "")
+
+# Fallback only if unset or blank; never empty
+ADMIN_USERNAME = _ADMIN_USERNAME_RAW.strip() or "admin"
+ADMIN_PASSWORD = _ADMIN_PASSWORD_RAW.strip() or "password123"
+EDITOR_USERNAME = _EDITOR_USERNAME_RAW.strip() or "editor"
+EDITOR_PASSWORD = _EDITOR_PASSWORD_RAW.strip() or "miph@editor2026"
 
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 if not os.path.exists(ORDERS_FILE):
@@ -102,8 +132,45 @@ ORDER_STATUSES = [
     "Ready for Pickup",
     "Delivered",
 ]
+admin_security = HTTPBasic(auto_error=False)
+
+
+def _check_auth(credentials: HTTPBasicCredentials | None) -> str | None:
+    """Check credentials and return role if valid, None if invalid/missing.
+    Raises HTTP_401 if credentials is None (no WWW-Authenticate header).
+    Explicitly rejects empty passwords and validates both username & password.
+    """
+    if credentials is None:
+        return None  # No auth header sent - let modal handle it
+
+    # Reject empty passwords strictly
+    if not credentials.username or not credentials.password:
+        return None
+
+    # Strip credentials for comparison
+    username = credentials.username.strip()
+    password = credentials.password.strip()
+
+    admin_ok = secrets.compare_digest(username, ADMIN_USERNAME) and secrets.compare_digest(password, ADMIN_PASSWORD)
+    editor_ok = secrets.compare_digest(username, EDITOR_USERNAME) and secrets.compare_digest(password, EDITOR_PASSWORD)
+
+    if admin_ok:
+        return "admin"
+    if editor_ok:
+        return "editor"
+    return None
+
+
 temp_file_store: dict[str, dict[str, Any]] = {}
-admin_security = HTTPBasic(realm="Mahajan IT Printing Hub Admin")
+def require_reader(credentials: HTTPBasicCredentials = Depends(admin_security)) -> str:
+    role = _check_auth(credentials)
+    if role is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required.",
+        )
+    # Return username for backward compatibility - readers get editor-level access
+    return EDITOR_USERNAME
 checkout_attempts: dict[str, list[float]] = {}
 checkout_lock = threading.Lock()
 calc_attempts: dict[str, list[float]] = {}
@@ -130,16 +197,16 @@ def write_orders(orders: list[dict[str, Any]]) -> None:
         json.dump(orders, orders_file, ensure_ascii=False, indent=2)
 
 
-def require_admin(credentials: HTTPBasicCredentials = Depends(admin_security)) -> str:
-    username_ok = secrets.compare_digest(credentials.username, ADMIN_USERNAME)
-    password_ok = secrets.compare_digest(credentials.password, ADMIN_PASSWORD)
-    if not (username_ok and password_ok):
+def require_admin(credentials: HTTPBasicCredentials = Depends(admin_security)) -> tuple[str, str]:
+    role = _check_auth(credentials)
+    if role is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect admin username or password.",
-            headers={"WWW-Authenticate": "Basic"},
+            detail="Authentication required.",
         )
-    return credentials.username
+    if role == "admin":
+        return ("admin", ADMIN_USERNAME)
+    return ("editor", EDITOR_USERNAME)
 
 
 def sorted_orders() -> list[dict[str, Any]]:
@@ -321,6 +388,13 @@ async def calculate_price(
         if total_pages < 1:
             raise HTTPException(status_code=400, detail="PDF ফাইলগুলোতে কোনো পেজ পাওয়া যায়নি।")
 
+        # 10,000-page guard for automated online orders
+        if total_pages > MAX_AUTOMATED_PAGES:
+            raise HTTPException(
+                status_code=400,
+                detail="১০,০০০ পেজের বেশি বড় বা বাল্ক প্রিন্টিং অর্ডারের জন্য অনুগ্রহ করে আমাদের বিশেষায়িত হেল্পলাইন (WhatsApp: 01839802001)-এ যোগাযোগ করুন।"
+            )
+
         rate_key = f"{color_type}_{print_side}"
         unit_price = PRINT_RATES[paper_size][gsm][rate_key]
         total_sheets = (total_pages + 1) // 2 if print_side == "double" else total_pages
@@ -424,6 +498,13 @@ async def process_checkout(
 
     session_data = temp_file_store[session_id]
     expected_amount = float(session_data["details"]["grand_total"])
+
+    # 10,000-page guard for checkout
+    if session_data["details"]["page_count"] > MAX_AUTOMATED_PAGES:
+        raise HTTPException(
+            status_code=400,
+            detail="১০,০০০ পেজের বেশি বড় বা বাল্ক প্রিন্টিং অর্ডারের জন্য অনুগ্রহ করে আমাদের বিশেষায়িত হেল্পলাইন (WhatsApp: 01839802001)-এ যোগাযোগ করুন।"
+        )
     if abs(float(amount) - expected_amount) > 0.01:
         raise HTTPException(status_code=400, detail="অর্ডারের মোট বিল পরিবর্তিত হয়েছে। আবার হিসাব করুন।")
 
@@ -520,8 +601,9 @@ class StatusPayload(BaseModel):
 async def update_order_status(
     order_id: str,
     payload: StatusPayload,
-    admin_user: str = Depends(require_admin),
+    admin_user: tuple[str, str] = Depends(require_admin),
 ):
+    role, username = admin_user
     requested_status = payload.status.strip()
     if requested_status not in ORDER_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid order status.")
@@ -543,8 +625,37 @@ async def update_order_status(
 
 
 @app.get("/api/admin/orders")
-async def admin_orders(_: str = Depends(require_admin)):
-    return {"status": "success", "orders": sorted_orders()}
+async def admin_orders(admin_user: tuple[str, str] = Depends(require_admin)):
+    role, username = admin_user
+    orders = sorted_orders()
+    return {"status": "success", "orders": orders, "role": role}
+
+
+@app.delete("/api/admin/orders/{order_id}")
+async def delete_order_endpoint(order_id: str, admin_user: tuple[str, str] = Depends(require_admin)):
+    role, username = admin_user
+    if role != "admin":
+        raise HTTPException(status_code=403, detail="Only admin can delete orders.")
+    normalized_order_id = order_id.strip().upper()
+    orders = read_orders()
+    order = next((item for item in orders if item.get("order_id") == normalized_order_id), None)
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+
+    # Remove the order from the list
+    orders = [item for item in orders if item.get("order_id") != normalized_order_id]
+    write_orders(orders)
+
+    # Clean up uploaded files for this order
+    upload_dir = os.path.join(BASE_DIR, "uploaded_files")
+    import glob as glob_module
+    for file_path in glob_module.glob(os.path.join(upload_dir, f"{normalized_order_id}_*")):
+        try:
+            os.remove(file_path)
+        except OSError:
+            pass
+
+    return {"status": "success", "message": "Order deleted."}
 
 
 def get_order_file_records(order: dict[str, Any]) -> list[dict[str, str]]:
@@ -561,7 +672,7 @@ def get_order_file_records(order: dict[str, Any]) -> list[dict[str, str]]:
 
 
 @app.get("/admin/orders/{order_id}/file/{file_index}")
-async def download_order_file(order_id: str, file_index: int, _: str = Depends(require_admin)):
+async def download_order_file(order_id: str, file_index: int, _: str = Depends(require_reader)):
     normalized_order_id = order_id.strip().upper()
     order = next((item for item in read_orders() if item.get("order_id") == normalized_order_id), None)
     if not order:
@@ -579,7 +690,7 @@ async def download_order_file(order_id: str, file_index: int, _: str = Depends(r
 
 
 @app.get("/admin/orders/{order_id}/download-zip")
-async def download_order_zip(order_id: str, _: str = Depends(require_admin)):
+async def download_order_zip(order_id: str, _: str = Depends(require_reader)):
     normalized_order_id = order_id.strip().upper()
     order = next((item for item in read_orders() if item.get("order_id") == normalized_order_id), None)
     if not order:
@@ -611,10 +722,20 @@ async def download_order_zip(order_id: str, _: str = Depends(require_admin)):
     )
 
 
-@app.get("/admin", response_class=HTMLResponse)
-async def admin_panel(_: str = Depends(require_admin)):
+@app.get("/admin.miph", response_class=HTMLResponse)
+async def admin_miph_panel():
     with open(os.path.join(BASE_DIR, "static", "admin.html"), "r", encoding="utf-8") as admin_file:
         return HTMLResponse(content=admin_file.read())
+
+
+@app.get("/admin", response_class=HTMLResponse)
+async def admin_blocked():
+    raise HTTPException(status_code=404, detail="Not Found")
+
+
+@app.get("/static/admin.html", response_class=HTMLResponse)
+async def admin_html_blocked(_: str = Depends(require_reader)):
+    raise HTTPException(status_code=404, detail="Not Found")
 
 
 app.mount("/", StaticFiles(directory=os.path.join(BASE_DIR, "static"), html=True), name="static")

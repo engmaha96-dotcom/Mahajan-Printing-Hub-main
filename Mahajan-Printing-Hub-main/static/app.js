@@ -87,6 +87,7 @@ if (document.readyState === 'loading') {
 
 const MAX_FILES = 10;
 const MAX_TOTAL_FILE_BYTES = 200 * 1024 * 1024;
+const MAX_AUTOMATED_PAGES = 10000;
 
 // Exact per-page printing rates (BDT) from the pricing table in static/index.html
 // Format: [bw_single, bw_double, color_single, color_double]
@@ -277,27 +278,20 @@ async function handleFiles(files) {
     return;
   }
 
-  // Immediately add valid files to the array and render — show "Reading pages..." right away
-  const nowAdded = [];
+  // Count pages of selected files BEFORE adding them permanently
+  // Use /api/count-pages endpoint first for accurate counts
+  const formDataForCount = new FormData();
   for (const file of selectedFiles) {
-    file.page_count = undefined; // will be filled in after pdf.js reads it
-    uploadedFiles.push(file);
-    nowAdded.push(file);
+    if (file && file instanceof File) {
+      formDataForCount.append('files', file);
+    }
   }
 
-  // Render file cards immediately so user sees something right away
-  renderFileList();
+  let countedResults = [];
+  let pageCountCheckOk = true;
 
-  // Try fast /api/count-pages endpoint first for PyMuPDF-accurate counts
-  let pagesResolved = false;
-  try {
-    const formDataForCount = new FormData();
-    for (const file of nowAdded) {
-      if (file && file instanceof File) {
-        formDataForCount.append('files', file);
-      }
-    }
-    if (formDataForCount.get('files')) {
+  if (formDataForCount.get('files')) {
+    try {
       const countResponse = await fetch('/api/count-pages', {
         method: 'POST',
         body: formDataForCount,
@@ -305,46 +299,75 @@ async function handleFiles(files) {
       if (countResponse.ok) {
         const countData = await countResponse.json();
         if (countData.files && Array.isArray(countData.files)) {
-          for (let i = 0; i < countData.files.length; i++) {
-            const serverFile = countData.files[i];
-            if (nowAdded[i]) {
-              const serverCount = Number(serverFile.page_count) || 1;
-              // If server returns 1 for a PDF > 30KB, verify client-side and take max
-              if (serverCount === 1 && nowAdded[i].size > 30 * 1024) {
-                try {
-                  const clientCount = await getPdfPageCount(nowAdded[i]);
-                  nowAdded[i].page_count = Math.max(serverCount, clientCount);
-                } catch (e) {
-                  nowAdded[i].page_count = serverCount;
-                }
-              } else {
-                nowAdded[i].page_count = serverCount;
-              }
-            }
-          }
-          pagesResolved = true;
+          countedResults = countData.files;
+        }
+      } else {
+        console.warn('count-pages endpoint failed, falling back to client-side');
+      }
+    } catch (countErr) {
+      console.warn('count-pages endpoint failed, falling back to client-side:', countErr);
+    }
+  }
+
+  // If server count failed, fall back to client-side PDF.js reading
+  if (countedResults.length === 0) {
+    countedResults = [];
+    for (const file of selectedFiles) {
+      try {
+        const clientCount = await getPdfPageCount(file);
+        countedResults.push({ page_count: clientCount });
+      } catch (e) {
+        countedResults.push({ page_count: 1 });
+      }
+    }
+  }
+
+  // Calculate existing and new page totals
+  const existingPages = uploadedFiles.reduce((sum, f) => sum + (Number(f.page_count) || 0), 0);
+  const newPages = countedResults.reduce((sum, item) => sum + item.page_count, 0);
+
+  // Reject upload if total would exceed 10,000 pages
+  if (existingPages + newPages > MAX_AUTOMATED_PAGES) {
+    showFileLimitModal(
+      "১০,০০০ পেজের বেশি বড় বা বাল্ক প্রিন্টিং অর্ডারের জন্য অনুগ্রহ করে আমাদের বিশেষায়িত হেল্পলাইন (WhatsApp: 01839802001)-এ যোগাযোগ করুন।"
+    );
+    // Ensure WhatsApp link is shown for this specific alert
+    if (fileLimitModal) {
+      fileLimitModal.classList.remove('hidden');
+      fileLimitModal.setAttribute('aria-hidden', 'false');
+      // Add WhatsApp button inside the modal if not present
+      const existingWhatsApp = fileLimitModal.querySelector('.whatsapp-action-btn');
+      if (!existingWhatsApp) {
+        const waBtn = document.createElement('button');
+        waBtn.className = 'w-full rounded-xl bg-royalBlue px-4 py-3 text-xs font-bold text-white mb-3 hover:bg-navy transition';
+        waBtn.innerHTML = `<i data-lucide="message-circle" class="mr-2 h-4 w-4"></i> WhatsApp: 01839802001`;
+        waBtn.addEventListener('click', () => {
+          window.open('https://wa.me/8801839802001', '_blank');
+        });
+        const modalContent = fileLimitModal.querySelector('.file-limit-modal');
+        if (modalContent) {
+          const footer = document.createElement('div');
+          footer.className = 'mt-4 p-4 border-t border-slate-200 text-center';
+          footer.innerHTML = `<a href="https://wa.me/8801839802001" target="_blank" rel="noreferrer" class="text-white font-medium">WhatsApp: 01839802001</a>`;
+          modalContent.appendChild(footer);
         }
       }
     }
-  } catch (countErr) {
-    console.warn('Fast count-pages endpoint failed, falling back to client-side:', countErr);
+    return; // Block upload - do NOT add files to uploadedFiles
   }
 
-  // Fallback to client-side pdf.js/binary regex if server failed
-  if (!pagesResolved) {
-    for (const file of nowAdded) {
-      try {
-        file.page_count = await getPdfPageCount(file);
-      } catch (err) {
-        file.page_count = 1;
-        console.error('PDF page count failed, defaulting to 1:', err);
-      }
-    }
+  // Immediately add valid files to the array with verified page counts — show "Reading pages..." right away
+  const nowAdded = [];
+  for (let i = 0; i < selectedFiles.length; i++) {
+    const file = selectedFiles[i];
+    const pageInfo = countedResults[i] || { page_count: 1 };
+    file.page_count = pageInfo.page_count;
+    uploadedFiles.push(file);
+    nowAdded.push(file);
   }
 
-  // Re-render with resolved page counts and update local bill
+  // Render file cards immediately so user sees something right away
   renderFileList();
-  calculateTotalPagesAndBillLocally();
 
   calculatedOrder = null;
 
@@ -419,6 +442,7 @@ function calculateTotalPagesAndBillLocally() {
   }
 
   const totalPages = uploadedFiles.reduce((sum, f) => sum + (f.page_count || 0), 0);
+  checkPageLimitNotice(totalPages);
   if (totalPageNum) totalPageNum.innerText = totalPages;
   updateBill(totalPages);
 }
@@ -1002,7 +1026,7 @@ function populatePrintableReceipt(orderId, data, customer) {
 
   // Order Meta
   document.getElementById('printReceiptOrderId').innerText = orderId;
-  document.getElementById('printReceiptDate').innerText = new Date().toLocaleString();
+  document.getElementById('printReceiptDate').innerText = new Date().toLocaleString('en-GB', { hour12: true, year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' });
   document.getElementById('printReceiptCustomer').innerText = customer;
   document.getElementById('printReceiptPhone').innerText = document.getElementById('customerPhone')?.value || '';
   const deliveryOption = document.getElementById('deliveryOption')?.value || 'dhaka';
@@ -1119,7 +1143,7 @@ window.goToStep = (stepNumber) => {
       'font-extrabold', 'font-bold'
     );
 
-    if (pStep < stepNumber) {
+    if (pStep <= maxReachedStep) {
       // COMPLETED: opaque soft lime background (#ecfccb) with lime border, dark green check icon
       p.classList.add('border-[#84CC16]', 'bg-[#ecfccb]', 'text-navy');
       p.style.cursor = 'pointer';
@@ -1290,6 +1314,17 @@ if (orderForm) {
         orderError.classList.remove('hidden');
       }
       goToStep(1);
+      return;
+    }
+
+    // Check page limit before submission
+    const totalPages = uploadedFiles.reduce((sum, f) => sum + (f.page_count || 0), 0);
+    if (totalPages > MAX_AUTOMATED_PAGES) {
+      if (orderError) {
+        orderError.innerText = `১০,০০০ পেজের বেশি অর্ডার ব্লক করা হয়েছে। অনুগ্রহ করে বিশেষায়িত হেল্পলাইন (WhatsApp: 01839802001)-এ যোগাযোগ করুন।`;
+        orderError.classList.remove('hidden');
+      }
+      if (orderForm) orderForm.classList.add('hidden');
       return;
     }
 
@@ -1487,29 +1522,29 @@ function renderOrderCard(container, order) {
 
   // Status labels for display
   const STATUS_LABELS = {
-    'RECEIVED': 'অর্ডার গ্রহণ',
-    'CONFIRMED': 'পেমেন্ট ভেরিফাই',
-    'PRINTING_BINDING': 'প্রিন্ট ও বাইন্ড',
-    'PICKED_UP': 'পিক আপ করা',
-    'DELIVERED': 'ডেলিভার্ড',
+    'RECEIVED': 'Received',
+    'CONFIRMED': 'Verified',
+    'PRINTING_BINDING': 'Print & Bind',
+    'PICKED_UP': 'Pickup',
+    'DELIVERED': 'Delivered',
     // Legacy
-    'PENDING/VERIFICATION': 'অর্ডার গ্রহণ',
-    'SUCCESS': 'পেমেন্ট ভেরিফাই',
-    'REJECTED': 'বাতিল',
-    'Printing in Progress': 'প্রিন্ট ও বাইন্ড',
-    'Binding & Finishing': 'প্রিন্ট ও বাইন্ড',
-    'Ready for Pickup': 'পিক আপ করা',
-    'Delivered': 'ডেলিভার্ড',
+    'PENDING/VERIFICATION': 'Received',
+    'SUCCESS': 'Verified',
+    'REJECTED': 'Cancelled',
+    'Printing in Progress': 'Printing',
+    'Binding & Finishing': 'Printing',
+    'Ready for Pickup': 'Pickup',
+    'Delivered': 'Delivered',
   };
-  const statusLabel = STATUS_LABELS[order.status_code || 'RECEIVED'] || 'অর্ডার গ্রহণ';
+  const statusLabel = STATUS_LABELS[order.status_code || 'RECEIVED'] || 'Received';
 
-  // 5-stage steps with English name and Bengali short label
+  // 5-stage steps with ultra-short English labels for mobile stepper
   const steps = [
-    { name: 'Received', short: 'অর্ডার গ্রহণ' },
-    { name: 'Confirmed', short: 'পেমেন্ট ভেরিফাই' },
-    { name: 'Printing & Binding', short: 'প্রিন্ট ও বাইন্ড' },
-    { name: 'Picked Up by Delivery Man', short: 'পিক আপ করা' },
-    { name: 'Delivered', short: 'ডেলিভার্ড' }
+    { name: 'Received', short: 'Received' },
+    { name: 'Confirmed', short: 'Verified' },
+    { name: 'Printing & Binding', short: 'Print & Bind' },
+    { name: 'Picked Up', short: 'Pickup' },
+    { name: 'Delivered', short: 'Delivered' }
   ];
 
   const progressHtml = steps.map((step, idx) => {
@@ -1665,6 +1700,17 @@ function showOrderConfirmation(orderId, orderData, customerName, serverMessage) 
   const receiptSection = document.getElementById('receiptSection');
   if (receiptSection) receiptSection.classList.remove('hidden');
   if (receipt) receipt.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  // Hide Live Bill / invoice breakdown on confirmation screen
+  const liveBill = document.getElementById('receiptLiveBill');
+  if (liveBill) liveBill.classList.add('hidden');
+
+  // Mark all steps 1-4 as completed in the progress stepper
+  // when order confirmation is shown, so Step 4 (Pay & Confirm) shows checkmark ✓
+  maxReachedStep = 5;
+
+  // Update progress line and stepper to reflect completed state
+  window.goToStep(4);
 
   // Set confirmation message
   const receiptMessage = document.getElementById('receiptMessage');

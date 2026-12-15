@@ -64,7 +64,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 @app.get("/favicon.ico", include_in_schema=False)
 async def favicon():
-    favicon_path = os.path.join(BASE_DIR, "static", "images", "bangla_qr.png")
+    favicon_path = os.path.join(BASE_DIR, "static", "favicon.ico")
     if os.path.exists(favicon_path):
         return FileResponse(favicon_path)
     return Response(status_code=204)

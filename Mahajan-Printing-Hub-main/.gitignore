@@ -3,4 +3,12 @@ venv/
 .venv/
 __pycache__/
 *.pyc
+uploaded_files/.env
+orders.json
+
+.env
+orders.json
 uploaded_files/
+.claude/
+AUDIT_CHECKLIST.md
+/og-preview.png

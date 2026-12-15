@@ -3,7 +3,21 @@
 ## Permanent Rules
 
 ### 1. Design & Font Lock
-Never alter, override, or break the existing visual theme, CSS color palette, typography, fonts, or layout. The design system in `DESIGN.md` and the existing colors, fonts, and layout in `static/index.html` and `static/app.js` must be preserved exactly. Do not modify CSS color values, font families, typography scales, or page structure.
+Never alter, override, or break the existing visual theme, CSS color palette, typography, fonts, or layout. The design system in `DESIGN.md` and the existing colors, fonts, and layout in `static/index.html` and `Follow CLAUDE.md and DESIGN.md strictly. আমাকে সব ব্যাখ্যা এবং চূড়ান্ত উত্তর সহজ বাংলায় দাও।
+
+Update ONLY `static/images/og-preview.png` (1200x630 PNG) and bump the OG image cache-buster to `?v=3` in `static/index.html` so that BOTH WhatsApp's 1:1 square thumbnail crop (center 630x630 safe zone) AND Facebook/Messenger's 1200x630 wide preview show the complete printer + logo without any edge clipping—do NOT modify any layout, CSS, header, or backend logic:
+
+1. **Create a Square-Safe Stacked Layout (`1200x630` PNG) at `static/images/og-preview.png`:**
+   - Create a `1200x630` solid deep navy blue (`#020e21`) canvas.
+   - Keep ALL visual elements strictly inside the central **520x520 px** square safe-zone (`x: 340..860, y: 55..575`) so WhatsApp's square thumbnail crop never cuts off the sides.
+   - **Top Element (centered horizontally at x=600, y=85..285):** Draw a crisp, high-resolution (4x supersampled then downscaled with `LANCZOS`) modern printer icon matching our website header style (white paper tray & output sheet `#FFFFFF`, bright sky-blue/cyan body `#38BDF8`, golden status dot `#FACC15`, dark navy line accents `#020e21`), sized around `210x200 px`.
+   - **Bottom Element (centered horizontally at x=600, y=315..520):** Load our official `static/images/mahajan_header_logo.png` unchanged and scale it cleanly (preserving aspect ratio) to fit inside `480px` width (~`480x195 px`) directly below the printer icon with a `28px` vertical gap.
+
+2. **Bump OG Meta Cache-Buster in `static/index.html`:**
+   - Update `og:image` and `twitter:image` in `static/index.html` from `?v=2` to `?v=3` (`https://printingbd.net/images/og-preview.png?v=3`).
+
+3. **Verify:**
+   - Confirm `static/images/og-preview.png` is `1200x630` PNG and that the entire stacked `[Printer above + Mahajan IT Printing Hub below]` group fits comfortably inside the central `520x520` square with generous navy margin around it.static/app.js` must be preserved exactly. Do not modify CSS color values, font families, typography scales, or page structure.
 
 ### 2. UTF-8 Encoding Lock
 Always read and save all files in clean UTF-8 without BOM. Preserve all Bangla text, Taka symbols (`৳`), and icons cleanly. When editing files, ensure:
